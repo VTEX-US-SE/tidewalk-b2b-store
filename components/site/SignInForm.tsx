@@ -43,6 +43,7 @@ export function SignInForm({ action, error, pending, defaultLogin, defaultEmail,
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
+            placeholder="username"
             required
             defaultValue={defaultLogin ?? defaultEmail}
             aria-invalid={error ? true : undefined}

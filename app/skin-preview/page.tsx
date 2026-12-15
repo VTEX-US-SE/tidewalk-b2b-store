@@ -224,7 +224,7 @@ export default function SkinPreview() {
       </div>
 
       <div className="tw-container tw-preview-section">
-        <SignInForm action={noopAction} error="That email and password don't match. Try again." defaultLogin="russellgrant" />
+        <SignInForm action={noopAction} error="That email and password don't match. Try again." />
       </div>
 
       <SiteFooter />
