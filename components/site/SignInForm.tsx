@@ -2,12 +2,15 @@ import Link from "next/link";
 import { cx } from "./cx";
 
 export type SignInFormProps = {
-  /** Server action; receives `email`, `password` and `redirectTo` (when set). */
+  /** Server action; receives `login` (username or email), `password` and `redirectTo` (when set). */
   action: (formData: FormData) => void | Promise<void>;
   /** Message shown above the fields (wrong password, locked account...). */
   error?: string;
   /** Disables the button and shows "Signing in…" (pass useActionState's pending). */
   pending?: boolean;
+  /** Prefills the username / email field. */
+  defaultLogin?: string;
+  /** @deprecated alias of `defaultLogin`. */
   defaultEmail?: string;
   redirectTo?: string;
   forgotHref?: string;
@@ -16,7 +19,7 @@ export type SignInFormProps = {
 };
 
 /** Source-style sign-in card: email, password, square black "Sign in", B2B account note. */
-export function SignInForm({ action, error, pending, defaultEmail, redirectTo, forgotHref = "/login?forgot=1", title = "Sign in", className }: SignInFormProps) {
+export function SignInForm({ action, error, pending, defaultLogin, defaultEmail, redirectTo, forgotHref = "/login?forgot=1", title = "Sign in", className }: SignInFormProps) {
   return (
     <section className={cx("tw-signin", className)} aria-labelledby="tw-signin-title">
       <h1 id="tw-signin-title" className="tw-signin__title">
@@ -31,8 +34,19 @@ export function SignInForm({ action, error, pending, defaultEmail, redirectTo, f
           </p>
         ) : null}
         <div className="tw-field">
-          <label htmlFor="tw-signin-email">Email</label>
-          <input id="tw-signin-email" name="email" type="email" autoComplete="username" required defaultValue={defaultEmail} aria-invalid={error ? true : undefined} />
+          <label htmlFor="tw-signin-login">Username or email</label>
+          <input
+            id="tw-signin-login"
+            name="login"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            required
+            defaultValue={defaultLogin ?? defaultEmail}
+            aria-invalid={error ? true : undefined}
+          />
         </div>
         <div className="tw-field">
           <label htmlFor="tw-signin-password">Password</label>

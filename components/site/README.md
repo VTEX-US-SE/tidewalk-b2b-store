@@ -182,7 +182,7 @@ Scroll-snap row with arrows (desktop) and dots. `label` (required), `perView={{ 
 
 ## SignInForm
 
-`{ action; error?; pending?; defaultEmail?; redirectTo?; forgotHref? ("/login?forgot=1"); title? ("Sign in") }`. Email + password fields, "Forgot password?", square black **Sign in** button, and a B2B note: accounts are created by the company admin. Posts `email`, `password` and `redirectTo`.
+`{ action; error?; pending?; defaultLogin? (alias: defaultEmail); redirectTo?; forgotHref? ("/login?forgot=1"); title? ("Sign in") }`. "Username or email" text field (VTEX storefront users may sign in with a username such as `russellgrant`) + password, "Forgot password?", square black **Sign in** button, and a B2B note: accounts are created by the company admin. Posts **`login`**, `password` and `redirectTo`.
 
 ```tsx
 "use client";
