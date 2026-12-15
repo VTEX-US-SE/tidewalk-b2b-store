@@ -296,17 +296,18 @@ export interface Invoice {
   url: string | null;
 }
 
-// ---- Quotes (05). Status mirrors the VTEX Quotes API state machine.
+// ---- Quotes (05). Status is the VTEX Quotes API enum (Quotes API OpenAPI spec):
+// Draft -submit-> Requested -acknowledge-> InReview -review-> Reviewed -convert-> ConvertedToCart.
+// From Reviewed the buyer can also decline or retract to Draft. Expired is set by VTEX.
 
 export type QuoteStatus =
   | "Draft"
-  | "Submitted"
-  | "UnderReview"
-  | "Revised"
-  | "Accepted"
+  | "Requested"
+  | "InReview"
+  | "Reviewed"
   | "Declined"
   | "Expired"
-  | "Converted";
+  | "ConvertedToCart";
 
 export interface QuoteComment {
   id: string;
@@ -493,13 +494,15 @@ export interface BffContract {
   createQuote(input: CreateQuoteInput): Promise<Quote>;
   /** write */
   submitQuote(quoteId: string): Promise<Quote>;
-  /** write (sales rep) */
+  /** write (sales rep): takes the quote for review, Requested -> InReview */
+  acknowledgeQuote(quoteId: string): Promise<Quote>;
+  /** write (sales rep): BFF applies the new prices (PATCH) and completes the review, InReview -> Reviewed */
   reviseQuote(quoteId: string, input: ReviseQuoteInput): Promise<Quote>;
   /** write */
-  acceptQuote(quoteId: string): Promise<Quote>;
-  /** write */
   declineQuote(quoteId: string, reason: string): Promise<Quote>;
-  /** write */
+  /** write (buyer): Reviewed -> Draft, to ask for another round */
+  retractQuoteToDraft(quoteId: string): Promise<Quote>;
+  /** write (buyer): accepting a quote = converting it into a locked cart */
   convertQuoteToCart(quoteId: string): Promise<Cart>;
   /** write */
   addQuoteComment(quoteId: string, text: string): Promise<Quote>;

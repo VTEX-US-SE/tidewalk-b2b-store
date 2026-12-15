@@ -143,9 +143,10 @@ export function createBffClient(opts: BffClientOptions = {}): BffContract {
     getQuote: (quoteId) => get(`/quotes/${enc(quoteId)}`),
     createQuote: (input) => post("/quotes", input),
     submitQuote: (quoteId) => post(`/quotes/${enc(quoteId)}/actions/submit`),
+    acknowledgeQuote: (quoteId) => post(`/quotes/${enc(quoteId)}/actions/acknowledge`),
     reviseQuote: (quoteId, input) => post(`/quotes/${enc(quoteId)}/actions/review`, input),
-    acceptQuote: (quoteId) => post(`/quotes/${enc(quoteId)}/actions/accept`),
     declineQuote: (quoteId, reason) => post(`/quotes/${enc(quoteId)}/actions/decline`, { reason }),
+    retractQuoteToDraft: (quoteId) => post(`/quotes/${enc(quoteId)}/actions/retract-to-draft`),
     convertQuoteToCart: (quoteId) => post(`/quotes/${enc(quoteId)}/actions/convert`),
     addQuoteComment: (quoteId, text) => post(`/quotes/${enc(quoteId)}/comments`, { text }),
 

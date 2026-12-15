@@ -111,12 +111,12 @@ describe("createBffClient", () => {
   });
 
   it("maps the BFF error envelope to BffError", async () => {
-    const f = mockFetch({ error: { code: "CONFLICT", message: "Quote is not submitted", details: { status: "Draft" } } }, 409);
+    const f = mockFetch({ error: { code: "CONFLICT", message: "Quote already converted", details: { status: "ConvertedToCart" } } }, 409);
     const err = await createBffClient({ baseUrl: "https://bff.example.com", fetch: f })
-      .acceptQuote("q1")
+      .convertQuoteToCart("q1")
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(BffError);
-    expect(err).toMatchObject({ code: "CONFLICT", status: 409, message: "Quote is not submitted", details: { status: "Draft" } });
+    expect(err).toMatchObject({ code: "CONFLICT", status: 409, message: "Quote already converted", details: { status: "ConvertedToCart" } });
   });
 
   it("maps a bare status when the body has no envelope", async () => {

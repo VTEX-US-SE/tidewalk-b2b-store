@@ -187,12 +187,12 @@ Copies the order's lines into the current cart. Response: the cart.
 
 ### Quotes (05)
 
-`status`: `Draft` · `Submitted` · `UnderReview` · `Revised` · `Accepted` · `Declined` · `Expired` · `Converted` (mirror of the VTEX Quotes API state machine; the BFF passes VTEX values through).
+`status` is the VTEX Quotes API enum, passed through: `Draft` → (`submit`) `Requested` → (`acknowledge`, rep takes it) `InReview` → (`review`, rep sends terms back) `Reviewed` → (`convert`, buyer accepts) `ConvertedToCart`. From `Reviewed` the buyer can also `decline` or retract to `Draft` for another round; `Expired` is set by VTEX at `expiresAt`. VTEX has no separate "accept" action: accepting a quote **is** converting it into a locked cart.
 
 #### `GET /quotes?page=&status=` → `listQuotes(query)` · `GET /quotes/{quoteId}` → `getQuote(quoteId)`
 ```json
 {
-  "id": "q-1", "name": "Spring floor set", "status": "Revised", "createdAt": "2026-12-01T10:00:00Z", "expiresAt": "2026-12-31T00:00:00Z",
+  "id": "q-1", "name": "Spring floor set", "status": "Reviewed", "createdAt": "2026-12-01T10:00:00Z", "expiresAt": "2026-12-31T00:00:00Z",
   "createdBy": "megan@coastline.example", "unitId": "180fcb8a-...",
   "items": [{ "skuId": "2001", "name": "Harbor Slide Navy US W 7", "quantity": 480, "listUnitPriceCents": 1890, "quotedUnitPriceCents": 1090 }],
   "requestedDiscountPct": 15, "offeredDiscountPct": 10, "totalCents": 523200,
@@ -206,11 +206,12 @@ List response is paginated with the same item shape minus `items` and `comments`
 | Endpoint | Function | Request |
 |---|---|---|
 | `POST /quotes` | `createQuote(input)` | `{ "name": "Spring floor set", "fromCart": true, "requestedDiscountPct": 15, "comment": "Opening 6 stores" }` |
-| `POST /quotes/{id}/actions/submit` | `submitQuote(id)` | `{}` |
-| `POST /quotes/{id}/actions/review` | `reviseQuote(id, input)` | `{ "offeredDiscountPct": 10, "items": [{ "skuId": "2001", "quotedUnitPriceCents": 1090 }], "comment": "..." }` (sales rep) |
-| `POST /quotes/{id}/actions/accept` | `acceptQuote(id)` | `{}` |
-| `POST /quotes/{id}/actions/decline` | `declineQuote(id, reason)` | `{ "reason": "..." }` |
-| `POST /quotes/{id}/actions/convert` | `convertQuoteToCart(id)` | `{}` → returns the cart |
+| `POST /quotes/{id}/actions/submit` | `submitQuote(id)` | `{}` (buyer; VTEX `actions/submit`) |
+| `POST /quotes/{id}/actions/acknowledge` | `acknowledgeQuote(id)` | `{}` (sales rep takes the quote; VTEX `actions/acknowledge`) |
+| `POST /quotes/{id}/actions/review` | `reviseQuote(id, input)` | `{ "offeredDiscountPct": 10, "items": [{ "skuId": "2001", "quotedUnitPriceCents": 1090 }], "comment": "..." }` (sales rep). BFF-composed: VTEX `PATCH /api/quoting/quotes/{id}` with the new item charges while `InReview`, then VTEX `actions/review` (no body) |
+| `POST /quotes/{id}/actions/decline` | `declineQuote(id, reason)` | `{ "reason": "..." }` (reason is required by VTEX) |
+| `POST /quotes/{id}/actions/retract-to-draft` | `retractQuoteToDraft(id)` | `{}` (buyer asks for another round) |
+| `POST /quotes/{id}/actions/convert` | `convertQuoteToCart(id)` | `{}` → returns the cart (buyer accepts; VTEX locks the cart to the negotiated terms) |
 | `POST /quotes/{id}/comments` | `addQuoteComment(id, text)` | `{ "text": "..." }` |
 
 All return the updated quote except `convert` (cart). Wrong-state transitions answer `409 CONFLICT`.
