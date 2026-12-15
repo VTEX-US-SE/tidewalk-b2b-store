@@ -1704,3 +1704,20 @@ a.tw-mega__title:hover {
     pointer-events: none;
   }
 }
+
+/* small-screen polish */
+.tw-acting,
+.tw-persona__summary {
+  white-space: nowrap;
+}
+@media (max-width: 767.98px) {
+  .tw-promo__msg {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tw-acting {
+    max-width: 100%;
+    overflow: hidden;
+  }
+}
