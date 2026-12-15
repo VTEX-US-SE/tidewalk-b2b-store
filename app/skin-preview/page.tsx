@@ -57,6 +57,7 @@ const products = [
 export default function SkinPreview() {
   return (
     <div className={`tw-site ${manrope.variable}`} style={{ margin: "-24px -16px" }}>
+      <div>
       <PromoBar
         messages={[
           { text: "Free freight on orders over $2,500.", link: { label: "Details", href: "/" } },
@@ -80,6 +81,7 @@ export default function SkinPreview() {
         switchAction={noopAction}
         impersonating={{ customerName: "Corner Mart #7", stopAction: noopAction }}
       />
+      </div>
 
       <HeroBanner
         priority
