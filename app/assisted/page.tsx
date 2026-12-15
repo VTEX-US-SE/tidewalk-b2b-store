@@ -20,7 +20,7 @@ export default async function AssistedPage({ searchParams }: { searchParams: Sea
     return (
       <>
         <PageHeader capability="Capability 6 · Assisted selling" title="Assisted selling" />
-        <Alert tone="blue">Only Tidewalk sales reps can act on behalf of buyers. Sign in as Diego Alvarez or Lauren Pike from the demo user list.</Alert>
+        <Alert tone="blue">Only Tidewalk sales reps can act on behalf of buyers. Sign in as a rep such as Alex Rivera (Northeast) or Dana Ortiz (Pacific) from the demo user list.</Alert>
         <Link href="/login" className={btn.primary}>Switch demo user</Link>
       </>
     );

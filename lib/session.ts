@@ -14,7 +14,7 @@ import { world } from "./mock/world";
  */
 const COOKIE = "tw_session";
 
-interface SessionCookie {
+export interface SessionCookie {
   userId: string;
   unitId?: string;
   actingAs?: string;
@@ -112,7 +112,11 @@ export function buyerContext(buyer: User, unitId?: string): BuyerContext | null 
 }
 
 export async function getSession(): Promise<Session | null> {
-  const c = await readSessionCookie();
+  return sessionFor(await readSessionCookie());
+}
+
+/** Builds the session for a (verified) cookie payload. Pure: used by getSession and tests. */
+export function sessionFor(c: SessionCookie | null): Session | null {
   const user = userById(c?.userId);
   if (!c || !user) return null;
   const isRep = user.roles.includes("sales-rep");
