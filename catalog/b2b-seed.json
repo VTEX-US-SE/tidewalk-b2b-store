@@ -1208,33 +1208,33 @@
       "requestedDiscountPercent": 15,
       "items": [
         {
-          "skuRefId": "1",
-          "name": "Tidewalk Bikini Top Triangle Tucano Rose XS",
+          "skuRefId": "46",
+          "name": "Tidewalk Slim Black US 10C-10.5C",
           "quantity": 24
         },
         {
-          "skuRefId": "2",
-          "name": "Tidewalk Bikini Top Triangle Tucano Rose S",
+          "skuRefId": "47",
+          "name": "Tidewalk Slim Black US 11C-12C",
           "quantity": 24
         },
         {
-          "skuRefId": "3",
-          "name": "Tidewalk Bikini Top Triangle Tucano Rose M",
+          "skuRefId": "48",
+          "name": "Tidewalk Slim Black US 13C-1Y",
           "quantity": 24
         },
         {
-          "skuRefId": "4",
-          "name": "Tidewalk Bikini Top Triangle Tucano Rose L",
+          "skuRefId": "49",
+          "name": "Tidewalk Slim Black US 2Y-2.5Y",
           "quantity": 24
         },
         {
-          "skuRefId": "5",
-          "name": "Tidewalk Bikini Top Triangle Tucano Rose XL",
+          "skuRefId": "50",
+          "name": "Tidewalk Slim Black US 3Y-3.5Y",
           "quantity": 24
         },
         {
-          "skuRefId": "6",
-          "name": "Tidewalk Bikini Top Triangle Lurex Lime Green XS",
+          "skuRefId": "51",
+          "name": "Tidewalk Slim Black US W 5.5-6 / M 4.5-5",
           "quantity": 24
         }
       ],
@@ -1255,49 +1255,49 @@
       "ownerId": "u-freshway-casey",
       "items": [
         {
-          "skuRefId": "7",
-          "name": "Tidewalk Bikini Top Triangle Lurex Lime Green S",
+          "skuRefId": "52",
+          "name": "Tidewalk Slim Black US W 6.5-7 / M 5.5-6",
           "quantity": 12
         },
         {
-          "skuRefId": "8",
-          "name": "Tidewalk Bikini Top Triangle Lurex Lime Green M",
+          "skuRefId": "53",
+          "name": "Tidewalk Slim Black US W 7.5-8 / M 6.5-7",
           "quantity": 12
         },
         {
-          "skuRefId": "9",
-          "name": "Tidewalk Bikini Top Triangle Lurex Lime Green L",
+          "skuRefId": "54",
+          "name": "Tidewalk Slim Black US W 8.5-9.5 / M 7.5-8.5",
           "quantity": 12
         },
         {
-          "skuRefId": "10",
-          "name": "Tidewalk Bikini Top Triangle Lurex Lime Green XL",
+          "skuRefId": "55",
+          "name": "Tidewalk Slim Black US W 10.5-11 / M 9.5-10",
           "quantity": 12
         },
         {
-          "skuRefId": "11",
-          "name": "Tidewalk Bikini Bottom Classic Fit Lime Green XS",
+          "skuRefId": "56",
+          "name": "Tidewalk Slim Black US W 12-13 / M 11-12",
           "quantity": 12
         },
         {
-          "skuRefId": "12",
-          "name": "Tidewalk Bikini Bottom Classic Fit Lime Green S",
+          "skuRefId": "57",
+          "name": "Tidewalk Slim Rose Gold US 10C-10.5C",
           "quantity": 12
         },
         {
-          "skuRefId": "13",
-          "name": "Tidewalk Bikini Bottom Classic Fit Lime Green M",
+          "skuRefId": "58",
+          "name": "Tidewalk Slim Rose Gold US 11C-12C",
           "quantity": 12
         },
         {
-          "skuRefId": "14",
-          "name": "Tidewalk Bikini Bottom Classic Fit Lime Green L",
+          "skuRefId": "59",
+          "name": "Tidewalk Slim Rose Gold US 13C-1Y",
           "quantity": 12
         }
       ]
     }
   ],
-  "quickOrderCsvExample": "sku_ref_id,quantity\n15,12\n16,12\n17,12\n18,12\n19,12\n20,12\n",
+  "quickOrderCsvExample": "sku_ref_id,quantity\n60,12\n61,12\n62,12\n63,12\n64,12\n65,12\n",
   "orderTracking": {
     "statuses": [
       "pending-approval",
