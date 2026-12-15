@@ -1,0 +1,38 @@
+{
+  "title": "Tidewalk saved cart",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "maxLength": 120 },
+    "ownerUserId": { "type": "string" },
+    "ownerEmail": { "type": "string" },
+    "contractId": { "type": "string" },
+    "visibility": { "type": "string", "enum": ["private", "organization"] },
+    "items": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "properties": {
+          "skuId": { "type": "string" },
+          "seller": { "type": "string" },
+          "quantity": { "type": "integer", "minimum": 1 },
+          "productId": { "type": ["string", "null"] },
+          "name": { "type": ["string", "null"] }
+        },
+        "required": ["skuId", "seller", "quantity"]
+      }
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  },
+  "required": ["name", "ownerUserId", "contractId", "visibility", "items"],
+  "v-indexed": ["ownerUserId", "contractId", "visibility", "name", "updatedAt"],
+  "v-default-fields": ["id", "name", "ownerUserId", "contractId", "visibility", "updatedAt"],
+  "v-cache": false,
+  "v-security": {
+    "allowGetAll": false,
+    "publicRead": [],
+    "publicWrite": [],
+    "publicFilter": []
+  }
+}

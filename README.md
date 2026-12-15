@@ -115,3 +115,9 @@ What Vercel will look like:
 - **DC routing** uses the shipping policies' ZIP ranges: East DC (New York) serves 00501–69999 and West DC (Colorado) 70000–99950. Each unit's DC is shown everywhere.
 - **New-product quotas:** each rep can allocate 72 pairs per new style across their accounts. Ordering past that is blocked at the cart, quick order and checkout.
 - **US conventions:** USD ($1,234.56), MM/DD/YYYY dates, US paired sizes (e.g. `US W 6.5-7 / M 5.5-6`), state + ZIP addresses.
+
+## GraphQL API (VTEX B2B integration)
+
+`/api/graphql` is a VTEX integration layer in this repo, built from the `feat/connector` branch. It composes FastStore's VTEX schema with B2B Buyer Portal extensions: session and organization, cart and quick order, the hosted checkout hand-off, quotes, saved carts, price tiers and request to buy. Shoppers sign in with `/api/auth/login`, and `/api/checkout` hands off to the VTEX hosted checkout. The `lib/data` adapters above don't use it yet.
+
+Endpoints, operations and how to call them from pages: [docs/GRAPHQL_API.md](docs/GRAPHQL_API.md). Vercel setup for it (needs `VTEX_APP_KEY`/`VTEX_APP_TOKEN` server-side): [docs/DEPLOY.md](docs/DEPLOY.md).

@@ -44,3 +44,6 @@ next-env.d.ts
 # catalog dump from the main session (large, not published)
 /catalog/accounthandler-dump/
 public/local-assets/
+
+# vitest reports
+/.vitest
