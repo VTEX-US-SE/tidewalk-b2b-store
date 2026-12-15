@@ -12,7 +12,7 @@ type Action = (formData: FormData) => void | Promise<void>;
  * size-run actions, so the bag, quote and list paths match the matrix.
  */
 export function PdpBuyBox({
-  productId, sizes, casePack, canBuy, actions, quotaRemaining, sizeChartHref,
+  productId, sizes, casePack, canBuy, actions, quotaRemaining, sizeChartHref, blockedLabel = "Your role can't order",
 }: {
   productId: string;
   /** value = SKU id, label = US size. */
@@ -22,6 +22,8 @@ export function PdpBuyBox({
   actions: { cart: Action; quote: Action; list: Action };
   quotaRemaining: number | null;
   sizeChartHref: string;
+  /** Button text when the shopper can't buy (signed out, view-only role). */
+  blockedLabel?: string;
 }) {
   const [sku, setSku] = useState("");
   const [cases, setCases] = useState(1);
@@ -60,7 +62,7 @@ export function PdpBuyBox({
         </p>
       ) : null}
       <Button type="submit" variant="square" block formAction={actions.cart} disabled={!canBuy || !sku}>
-        {canBuy ? "Add to bag" : "Your role can't order"}
+        {canBuy ? "Add to bag" : blockedLabel}
       </Button>
       <div className="grid grid-cols-2 gap-2">
         <Button type="submit" variant="secondary" formAction={actions.quote} disabled={!canBuy || !sku} data-capability="05">Add to quote</Button>

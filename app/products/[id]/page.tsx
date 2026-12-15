@@ -147,6 +147,7 @@ export default async function ProductPage({ params, searchParams }: { params: Id
             productId={p.id}
             casePack={p.casePack}
             canBuy={Boolean(s?.can.buy)}
+            blockedLabel={s ? "Your role can't order" : "Sign in to order"}
             quotaRemaining={quota ? quota.remaining : null}
             sizeChartHref="#size-guide"
             sizes={colorSkus.map((k) => ({ value: k.id, label: k.size.replace(/^US /, ""), available: k.stock.east + k.stock.west > 0 }))}
