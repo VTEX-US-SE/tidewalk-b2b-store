@@ -80,7 +80,7 @@ export default async function ProductPage({ params, searchParams }: { params: Id
       {str(sp.listed) ? <Alert tone="green">Saved to the list &quot;{str(sp.listed)}&quot;. <Link href="/lists" className="underline">View lists</Link></Alert> : null}
       {str(sp.error) ? <Alert tone="red">{str(sp.error)}</Alert> : null}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-12">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-12">
         <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <ProductGallery images={images} name={`${p.name}, ${color}`} tint={`${swatchOf(color)}33`} />
         </div>
@@ -224,7 +224,7 @@ export default async function ProductPage({ params, searchParams }: { params: Id
         </div>
       </div>
 
-      <section id="size-run" aria-labelledby="size-run-title" data-capability="04" className="mt-12 border-t border-[var(--tw-gray-300)] pt-8">
+      <section id="size-run" aria-labelledby="size-run-title" data-capability="04" className="relative mt-12 overflow-x-clip border-t border-[var(--tw-gray-300)] pt-8">
         <SectionTitle title="Order the full size run" sub={`Every color × US size in one go. Quantities in pairs, multiples of ${p.casePack}; the tier price updates as you type.`} />
         <h2 id="size-run-title" className="tw-sr-only">Order the full size run</h2>
         <SizeMatrix
