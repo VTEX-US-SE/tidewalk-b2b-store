@@ -68,7 +68,7 @@ export function priceLines(
       {
         ...line,
         productName: product.name,
-        size: sku?.size ?? line.skuId,
+        size: sku ? (sku.color ? `${sku.color}, ${sku.size}` : sku.size) : line.skuId,
         listUnitPrice: sorted[0].unitPrice,
         unitPrice,
         discountPct,

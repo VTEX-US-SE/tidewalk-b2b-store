@@ -12,25 +12,44 @@ export interface PriceTier {
 
 export interface Sku {
   id: string;
-  /** Human size label, e.g. "M 9" or "S/M". */
+  color: string;
+  /** US size label, e.g. "US W 6.5-7 / M 5.5-6", "US 10C-10.5C" or "M". */
   size: string;
-  stock: number;
+  /** Units on hand per distribution center. */
+  stock: { east: number; west: number };
 }
 
+export interface Review {
+  author: string;
+  location: string;
+  rating: number;
+  title: string;
+  text: string;
+  date: string;
+}
+
+export type CustomerProfile = "Supermarket" | "Grocery Chain" | "Neighborhood Store" | "Franchise Store";
+
 export type Category =
-  | "Flip-flops"
+  | "Flip Flops"
   | "Sandals"
   | "Slides"
   | "Espadrilles"
-  | "Beachwear"
+  | "Slippers"
+  | "Swimwear"
   | "Accessories";
 
 export interface Product {
   id: string;
   name: string;
   category: Category;
+  /** e.g. "Board Shorts" under Swimwear, "Beach Towels" under Accessories. */
+  subcategory?: string;
   description: string;
-  color: string;
+  colors: string[];
+  /** Suggested retail price per unit, in cents. */
+  msrp: number;
+  reviews?: Review[];
   /** Collections the product belongs to; contracts grant access by collection. */
   collections: string[];
   isNew: boolean;
@@ -56,12 +75,15 @@ export interface Contract {
   collections: string[];
   paymentTerms: string[];
   tradePolicy: string;
+  /** Credit limit for invoice/net-terms buying, in cents. */
+  creditLimit: number;
 }
 
 export interface Organization {
   id: string;
   name: string;
   contractId: string;
+  profile: CustomerProfile;
   region: "East" | "West";
   /** Sales rep (user id) that owns the account. */
   salesRepId: string;
@@ -99,6 +121,7 @@ export interface User {
   name: string;
   email: string;
   title: string;
+  phone?: string;
   roles: RoleKey[];
   /** Null for internal Tidewalk staff (sales reps, ops). */
   organizationId: string | null;

@@ -38,9 +38,9 @@ describe("pricing tiers", () => {
 
   it("counts all sizes of a style toward the tier", () => {
     const product: Product = {
-      id: "p1", name: "Harbor", category: "Flip-flops", description: "", color: "", collections: [],
+      id: "p1", name: "Harbor", category: "Flip Flops", description: "", colors: ["Black"], msrp: 2099, collections: [],
       isNew: false, rating: 4, reviewCount: 1, casePack: 1,
-      skus: [{ id: "A-8", size: "M 8", stock: 100 }, { id: "A-9", size: "M 9", stock: 100 }],
+      skus: [{ id: "A-8", color: "Black", size: "US W 8.5-9 / M 7.5-8", stock: { east: 100, west: 0 } }, { id: "A-9", color: "Black", size: "US W 9.5-10 / M 8.5-9", stock: { east: 100, west: 0 } }],
       prices: { pl: tiers },
     };
     const lines = priceLines(
