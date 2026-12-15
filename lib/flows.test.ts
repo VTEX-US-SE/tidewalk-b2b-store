@@ -50,18 +50,39 @@ describe("demo world from b2b-seed.json", () => {
   });
 });
 
-describe("seed samples", () => {
-  it("the sample quote and saved cart price for their owners' contracts", async () => {
+describe("clean demo start", () => {
+  it("starts with empty carts, lists, quotes, approvals and untouched quotas", () => {
+    const d = demo();
+    expect(d.carts.size).toBe(0);
+    expect(d.wishlists.size).toBe(0);
+    expect(d.savedCarts).toHaveLength(0);
+    expect(d.quotes).toHaveLength(0);
+    expect(d.orders.filter((o) => o.status === "pending-approval")).toHaveLength(0);
+    for (const a of world().quotaAllocations) expect(quotaFor(a.repId, a.productId)?.used).toBe(0);
+  });
+
+  it("keeps past orders with tracking and invoices for every organization unit", () => {
     const w = world();
-    for (const q of w.quotes) {
-      const ctx = session(q.createdBy).context!;
-      expect((await priceCart(ctx, q.lines)).lines.length).toBe(q.lines.length);
+    for (const u of w.orgUnits) {
+      const mine = demo().orders.filter((o) => o.orgUnitId === u.id);
+      expect(mine.some((o) => o.status === "delivered" && o.tracking && o.invoice)).toBe(true);
+      expect(mine.some((o) => o.status === "invoiced" && o.invoice)).toBe(true);
     }
-    for (const c of w.savedCarts) {
-      const ctx = session(c.ownerId).context!;
-      expect(c.lines.length).toBeGreaterThan(0);
-      expect((await priceCart(ctx, c.lines)).lines.length).toBe(c.lines.length);
-    }
+  });
+
+  it("the seed's reference quote and saved cart still price for their owners", async () => {
+    const w = world();
+    for (const q of w.sampleQuotes ?? []) expect((await priceCart(session(q.createdBy).context!, q.lines)).lines.length).toBe(q.lines.length);
+    for (const c of w.sampleSavedCarts ?? []) expect((await priceCart(session(c.ownerId).context!, c.lines)).lines.length).toBe(c.lines.length);
+  });
+
+  it("reset clears what the demo created", async () => {
+    const casey = session("u-freshway-casey");
+    const before = demo().orders.length;
+    await placeOrder(casey, { lines: [{ ...visibleSku("u-freshway-casey"), quantity: 12 }], costCenterId: casey.context!.unit.costCenters[0].id, paymentTerm: casey.context!.contract.paymentTerms[0] });
+    expect(demo().orders.length).toBe(before + 1);
+    resetDemo();
+    expect(demo().orders.length).toBe(before);
   });
 });
 

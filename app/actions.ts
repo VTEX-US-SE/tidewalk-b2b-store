@@ -6,7 +6,7 @@ import { approvalQueue, approverRoleOf, placeOrder, priceCart, quotaViolations, 
 import { pendingStep } from "@/lib/domain/approval";
 import { parseQuickOrder } from "@/lib/domain/quick-order";
 import type { CartLine } from "@/lib/domain/types";
-import { demo, nextId, resetDemo } from "@/lib/data/demo-store";
+import { demo, nextId, resetDemo as resetDemoState } from "@/lib/data/demo-store";
 import { clearSession, getSession, personaByEmail, readSessionCookie, unitsFor, userById, writeSession } from "@/lib/session";
 
 // All mutations below change the in-memory demo store only. Nothing is written to VTEX.
@@ -107,9 +107,22 @@ export async function stopImpersonation() {
   redirect("/assisted");
 }
 
-export async function resetDemoData() {
-  resetDemo();
+/**
+ * "Reset demo": clears everything created during the demo (carts, wishlists,
+ * saved carts, quotes, new orders, approvals, quota use) back to the clean start.
+ * Keeps the persona. Usable as a form action; an optional `redirectTo` form
+ * field (same-site path) picks where to land, default: stay on the page.
+ */
+export async function resetDemo(formData?: FormData) {
+  resetDemoState();
   revalidatePath("/", "layout");
+  const to = formData ? String(formData.get("redirectTo") ?? "") : "";
+  if (to.startsWith("/") && !to.startsWith("//")) redirect(to);
+}
+
+/** @deprecated use resetDemo. */
+export async function resetDemoData() {
+  await resetDemo();
 }
 
 /* ---------- cart ---------- */

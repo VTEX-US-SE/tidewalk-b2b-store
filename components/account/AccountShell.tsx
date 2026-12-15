@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { resetDemo } from "@/app/actions";
 import { getSession } from "@/lib/session";
 import { AccountNav } from "./AccountNav";
 import "./account.css";
@@ -16,7 +17,7 @@ export async function AccountShell({ children }: { children: ReactNode }) {
       <aside className="md:sticky md:top-4 md:self-start">
         <details className="md:hidden rounded border border-[var(--tw-gray-300,#D2D2D2)] p-3">
           <summary className="cursor-pointer text-sm font-semibold">Account menu</summary>
-          <div className="mt-3"><AccountNav /></div>
+          <div className="mt-3"><AccountNav /><ResetDemo /></div>
         </details>
         <div className="hidden md:block">
           {org ? (
@@ -27,9 +28,20 @@ export async function AccountShell({ children }: { children: ReactNode }) {
             </div>
           ) : null}
           <AccountNav />
+          <ResetDemo />
         </div>
       </aside>
       <main id="account-content" className="min-w-0">{children}</main>
     </div>
+  );
+}
+
+/** Clears everything created during the demo (cart, lists, quotes, new orders, approvals, quota use). */
+function ResetDemo() {
+  return (
+    <form action={resetDemo} className="mt-2 border-t border-[var(--tw-gray-100,#F4F4F4)] px-3 pt-4">
+      <button className="tw-btn tw-btn--secondary tw-btn--sm">Reset demo</button>
+      <p className="mt-2 text-xs text-[var(--tw-muted,#6C757D)]">Back to the clean start: empty carts, lists, quotes and approvals. Order history stays.</p>
+    </form>
   );
 }

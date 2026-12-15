@@ -1,4 +1,4 @@
-import { resetDemoData, switchPersona } from "@/app/actions";
+import { resetDemo, switchPersona } from "@/app/actions";
 import { demoPersonas } from "@/lib/session";
 import { SignInForm } from "./SignInForm";
 
@@ -44,7 +44,7 @@ export default function LoginPage() {
             </div>
           ))}
         </div>
-        <form action={resetDemoData} className="mt-6">
+        <form action={resetDemo} className="mt-6">
           <button className="text-xs text-[#6C757D] underline">Reset demo data</button>
         </form>
       </section>

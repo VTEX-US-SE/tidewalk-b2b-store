@@ -27,6 +27,9 @@ export interface World {
   orders: Order[];
   quotes: Quote[];
   savedCarts: SavedCart[];
+  /** Reference samples from b2b-seed.json; not loaded into the demo state. */
+  sampleQuotes?: Quote[];
+  sampleSavedCarts?: SavedCart[];
   carts: Record<string, CartLine[]>;
   wishlists: Record<string, string[]>;
   volumeTierLabels: { minQuantity: number; label: string }[];
@@ -130,15 +133,6 @@ function fromSeed(seed: B2bSeed, products: Product[]): World {
   const quotaAllocations: QuotaAllocation[] = seed.newProductQuotas.allocations.flatMap((a) =>
     newProducts.map((p) => ({ repId: a.salesRepId, productId: p.id, allocated: a.pairsPerRep })),
   );
-  // Season-to-date usage so the demo shows partial, nearly full and exhausted allocations.
-  const quotaBaseline: Record<string, number> = {};
-  seed.newProductQuotas.allocations.forEach((a, ri) => {
-    newProducts.forEach((p, pi) => {
-      const used = [0, 24, 48, 72][(ri + pi) % 4];
-      if (used) quotaBaseline[`${a.salesRepId}|${p.id}`] = Math.min(used, a.pairsPerRep);
-    });
-  });
-
   // Seed lines name dump SKU RefIds. A line the organization's contract can't buy (e.g. swimwear
   // for a supermarket, or no dump at all) is swapped for an in-stock SKU of a core style it can buy,
   // so the sample quote and saved cart always price and order.
@@ -190,15 +184,17 @@ function fromSeed(seed: B2bSeed, products: Product[]): World {
     const visible = core.filter((p) => p.collections.some((c) => contract.collections.includes(c)) && p.prices[o.priceTableId]);
     const units = orgUnits.filter((u) => u.organizationId === o.id);
     const buyer = users.find((u) => u.organizationId === o.id && u.roles.includes("buyer") && !u.roles.includes("org-admin")) ?? users.find((u) => u.organizationId === o.id)!;
-    const plans: { days: number; status: Order["status"]; qty: number; styles: number }[] = [
-      { days: 24 + oi, status: "delivered", qty: 24, styles: 2 },
-      { days: 5 + oi, status: "shipped", qty: 36, styles: 1 },
-      { days: 1, status: "handling", qty: 12, styles: 1 },
-    ];
-    if (o.profile === "grocery-chain") plans.push({ days: 0, status: "pending-approval", qty: 240, styles: 2 });
+    // Past history only (it can't be clicked into existence during a demo): per unit, one delivered,
+    // one shipped and one invoiced order, so "Buy again" and order tracking have something to show.
+    const plans: { days: number; status: Order["status"]; qty: number; styles: number; unit: OrgUnit }[] = units.flatMap((unit, ui) => [
+      { days: 32 + oi + ui * 3, status: "delivered" as const, qty: 24, styles: 2, unit },
+      { days: 6 + ui, status: "shipped" as const, qty: 36, styles: 1, unit },
+      { days: 2, status: "invoiced" as const, qty: 12, styles: 1, unit },
+    ]);
     plans.forEach((plan, pi) => {
-      const unit = units[(pi + 1) % units.length];
-      const styles = visible.slice((oi * 3 + pi * 2) % Math.max(1, visible.length - 2)).slice(0, plan.styles);
+      const unit = plan.unit;
+      const placer = users.find((u) => u.orgUnitId === unit.id && u.roles.includes("buyer")) ?? buyer;
+      const styles = visible.slice((oi * 5 + pi * 2) % Math.max(1, visible.length - 2)).slice(0, plan.styles);
       const lines: CartLine[] = styles.flatMap((p) => p.skus.slice(1, 4).map((k) => ({ productId: p.id, skuId: k.id, quantity: plan.qty })));
       const priced = priceLines(lines, productMap, o.priceTableId);
       if (!priced.length) return;
@@ -208,18 +204,20 @@ function fromSeed(seed: B2bSeed, products: Product[]): World {
       const dc = distributionCenters.find((d) => d.id === unitDc.get(unit.id)) ?? distributionCenters[0];
       const trackingNumber = `1Z${String(9_000_000 + seq * 7).padStart(10, "0")}`;
       const history: Order["history"] = [{ at: iso(plan.days), status: plan.status === "pending-approval" ? "pending-approval" : "approved", note: plan.status === "pending-approval" ? `Held by buying policy: order total over ${orderLimit / 100}` : "Auto-approved by buying policy" }];
-      if (["handling", "shipped", "delivered"].includes(plan.status)) history.push({ at: iso(Math.max(0, plan.days - 1), 16), status: "handling", note: `Picking at ${dc.name}` });
-      if (["shipped", "delivered"].includes(plan.status)) {
+      if (["handling", "invoiced", "shipped", "delivered"].includes(plan.status)) history.push({ at: iso(Math.max(0, plan.days - 1), 16), status: "handling", note: `Picking at ${dc.name}` });
+      if (["invoiced", "shipped", "delivered"].includes(plan.status)) {
         history.push({ at: iso(Math.max(0, plan.days - 1), 18), status: "invoiced", note: `Invoice INV-${seq} issued` });
+      }
+      if (["shipped", "delivered"].includes(plan.status)) {
         history.push({ at: iso(Math.max(0, plan.days - 2), 10), status: "shipped", note: "Handed to UPS Ground" });
       }
       if (plan.status === "delivered") history.push({ at: iso(Math.max(0, plan.days - 4), 12), status: "delivered", note: `Delivered to ${unit.name}` });
       orders.push({
-        id, organizationId: o.id, orgUnitId: unit.id, costCenterId: cc, placedBy: buyer.id, createdAt: iso(plan.days),
+        id, organizationId: o.id, orgUnitId: unit.id, costCenterId: cc, placedBy: placer.id, createdAt: iso(plan.days),
         lines: priced, ...t, paymentTerm: contract.paymentTerms[0], status: plan.status, distributionCenterId: dc.id,
         approval: plan.status === "pending-approval" ? { reason: `Order total over the $${(orderLimit / 100).toLocaleString("en-US")} order limit`, approverRoles: ["org-approver"] } : undefined,
         tracking: ["shipped", "delivered"].includes(plan.status) ? { carrier: "UPS Ground", number: trackingNumber, url: tracking.replace("{trackingNumber}", trackingNumber) } : undefined,
-        invoice: ["shipped", "delivered"].includes(plan.status) ? { number: `INV-${seq}`, issuedAt: iso(Math.max(0, plan.days - 1)), amount: t.total, url: `/orders/${id}/invoice` } : undefined,
+        invoice: ["invoiced", "shipped", "delivered"].includes(plan.status) ? { number: `INV-${seq}`, issuedAt: iso(Math.max(0, plan.days - 1)), amount: t.total, url: `/orders/${id}/invoice` } : undefined,
         history,
         source: "mock",
       });
@@ -227,16 +225,19 @@ function fromSeed(seed: B2bSeed, products: Product[]): World {
   });
   orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  // The saved cart's owner (the default demo persona) starts with a cart and a wishlist.
-  const firstBuyer = users.find((u) => u.id === savedCarts[0]?.ownerId) ?? users.find((u) => u.roles.includes("buyer") && !u.roles.includes("approver"));
-  const starterCart = firstBuyer ? savedCarts.find((c) => c.ownerId === firstBuyer.id)?.lines.slice(0, 2) ?? [] : [];
-
   return {
     source: "b2b-seed",
-    organizations, contracts, orgUnits, users, priceLists, distributionCenters, quotaAllocations, quotaBaseline,
-    orders, quotes, savedCarts,
-    carts: firstBuyer ? { [firstBuyer.id]: starterCart } : {},
-    wishlists: firstBuyer ? { [firstBuyer.id]: products.filter((p) => p.isNew).slice(0, 2).map((p) => p.id) } : {},
+    organizations, contracts, orgUnits, users, priceLists, distributionCenters, quotaAllocations,
+    // Clean demo start: everything a presenter can create by clicking starts empty.
+    quotaBaseline: {},
+    orders,
+    quotes: [],
+    savedCarts: [],
+    carts: {},
+    wishlists: {},
+    // The seed's sample quote and saved cart, kept as reference only (not loaded into state).
+    sampleQuotes: quotes,
+    sampleSavedCarts: savedCarts,
     volumeTierLabels: seed.volumeTiers.map((t) => ({ minQuantity: t.minQuantity, label: t.label })),
   };
 }
@@ -251,22 +252,12 @@ function handWritten(): World {
     priceLists: hand.priceLists,
     distributionCenters: hand.distributionCenters,
     quotaAllocations: hand.quotaAllocations,
-    quotaBaseline: hand.quotaBaseline,
-    orders: hand.seedOrders,
-    quotes: hand.seedQuotes,
-    savedCarts: [
-      { id: "SC-101", name: "Weekly flip flop replenishment", ownerId: "u-emma", createdAt: "2026-12-01T15:00:00.000Z",
-        lines: [
-          { productId: "harbor-classic", skuId: "TW-HAR-BLK-W9M8", quantity: 24 },
-          { productId: "harbor-classic", skuId: "TW-HAR-BLK-W10M9", quantity: 24 },
-          { productId: "harbor-slim", skuId: "TW-HAS-SND-W8M7", quantity: 12 },
-        ] },
-    ],
-    carts: { "u-emma": [
-      { productId: "harbor-classic", skuId: "TW-HAR-BLK-W9M8", quantity: 12 },
-      { productId: "harbor-classic", skuId: "TW-HAR-BLK-W10M9", quantity: 12 },
-    ] },
-    wishlists: { "u-emma": ["breakwater-sport", "dune-slide"] },
+    quotaBaseline: {},
+    orders: hand.seedOrders.filter((o) => ["invoiced", "shipped", "delivered"].includes(o.status)),
+    quotes: [],
+    savedCarts: [],
+    carts: {},
+    wishlists: {},
     volumeTierLabels: [
       { minQuantity: 48, label: "48+ pairs" }, { minQuantity: 144, label: "144+ pairs" }, { minQuantity: 288, label: "288+ pairs" },
     ],
