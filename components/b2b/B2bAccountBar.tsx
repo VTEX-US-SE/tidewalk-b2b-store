@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { stopImpersonation, switchPersona, switchUnit } from "@/app/actions";
+import { stopImpersonation, switchUnit } from "@/app/actions";
 import { AccountBar } from "@/components/site/AccountBar";
 import { dcForUnit, repForOrganization } from "@/lib/commerce";
-import { demoPersonas, unitsFor, type Session } from "@/lib/session";
+import { unitsFor, type Session } from "@/lib/session";
 import { UnitSwitcher } from "./UnitSwitcher";
 
 export type AccountLink = { label: string; href: string };
@@ -20,7 +20,7 @@ export function accountLinks(s: Session, pendingApprovals: number): AccountLink[
   return links;
 }
 
-/** SKIN's AccountBar filled from the session: org, unit (switcher), profile, price list, rep, DC, persona switcher. */
+/** SKIN's AccountBar filled from the session: org, unit (switcher), profile, price list, rep, DC. No persona switcher: identity comes from sign-in. */
 export function B2bAccountBar({ s, links }: { s: Session; links: AccountLink[] }) {
   const ctx = s.context;
   const route = ctx ? dcForUnit(ctx.unit) : null;
@@ -34,9 +34,6 @@ export function B2bAccountBar({ s, links }: { s: Session; links: AccountLink[] }
       priceList={ctx?.priceList.name}
       salesRep={rep ? { name: rep.name, email: rep.email, phone: rep.phone } : undefined}
       distributionCenter={route ? `${route.dc.city}, ${route.dc.state}` : undefined}
-      personaGroups={demoPersonas()}
-      currentPersonaId={s.user.id}
-      switchAction={switchPersona}
       impersonating={s.isImpersonating && s.buyer ? { customerName: `${s.buyer.name}, ${ctx?.organization.name ?? ""}`, stopAction: stopImpersonation } : undefined}
       actions={
         <>
