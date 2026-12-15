@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BagIcon, ChevronRight, CloseIcon, HeartIcon, MenuIcon, SearchIcon, UserIcon } from "./icons";
 import { Wordmark } from "./Wordmark";
+import { CartDrawer, type CartDrawerData } from "./CartDrawer";
 import { cx } from "./cx";
 
 export type NavLink = { label: string; href: string };
@@ -36,6 +37,8 @@ export type SiteHeaderProps = {
   /** Transparent, white text over a full-bleed hero until the page scrolls (home). */
   overlay?: boolean;
   homeHref?: string;
+  /** When set, the bag icon opens a slide-in CartDrawer with this data instead of navigating. */
+  cart?: CartDrawerData;
 };
 
 /** Sticky header: TIDEWALK wordmark, mega menu, search, account and bag; drawer below 1024px. */
@@ -52,7 +55,9 @@ export function SiteHeader({
   drawerLinks = [],
   overlay = false,
   homeHref = "/",
+  cart,
 }: SiteHeaderProps) {
+  const [cartOpen, setCartOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -85,6 +90,7 @@ export function SiteHeader({
     closeTimer.current = window.setTimeout(() => setOpen(null), 120);
   };
 
+  const closeCart = useCallback(() => setCartOpen(false), []);
   const count = cartCount > 99 ? "99+" : String(cartCount);
 
   return (
@@ -199,12 +205,21 @@ export function SiteHeader({
             <UserIcon />
             {accountLabel ? <span className="tw-header__label">{accountLabel}</span> : null}
           </Link>
-          <Link href={cartHref} className="tw-header__icon" aria-label={`Bag, ${cartCount} items`}>
-            <BagIcon />
-            {cartCount > 0 ? <span className="tw-header__count">{count}</span> : null}
-          </Link>
+          {cart ? (
+            <button type="button" className="tw-header__icon" aria-label={`Bag, ${cartCount} items`} aria-haspopup="dialog" aria-expanded={cartOpen} onClick={() => setCartOpen(true)}>
+              <BagIcon />
+              {cartCount > 0 ? <span className="tw-header__count">{count}</span> : null}
+            </button>
+          ) : (
+            <Link href={cartHref} className="tw-header__icon" aria-label={`Bag, ${cartCount} items`}>
+              <BagIcon />
+              {cartCount > 0 ? <span className="tw-header__count">{count}</span> : null}
+            </Link>
+          )}
         </div>
       </div>
+
+      {cart ? <CartDrawer {...cart} viewBagHref={cart.viewBagHref ?? cartHref} open={cartOpen} onClose={closeCart} /> : null}
 
       <div className={cx("tw-drawer", drawer && "tw-drawer--open")} aria-hidden={!drawer} inert={!drawer}>
         <div className="tw-drawer__overlay" onClick={() => setDrawer(false)} />

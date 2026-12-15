@@ -18,3 +18,4 @@ export { sampleCategories } from "./sample-nav";
 export { SizeSelector, type SizeSelectorProps, type SizeOption } from "./SizeSelector";
 export { WishlistButton, type WishlistButtonProps } from "./WishlistButton";
 export { SignInForm, type SignInFormProps } from "./SignInForm";
+export { CartDrawer, type CartDrawerProps, type CartDrawerData, type CartLine } from "./CartDrawer";

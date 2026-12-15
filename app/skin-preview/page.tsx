@@ -67,7 +67,17 @@ export default function SkinPreview() {
           "New: reorder in seconds with Quick order.",
         ]}
       />
-      <SiteHeader categories={sampleCategories} cartCount={36} accountLabel="Dana" wishlistHref="/lists" drawerLinks={[{ label: "Quick order", href: "/quick-order" }, { label: "Orders", href: "/orders" }]} />
+      <SiteHeader
+        categories={sampleCategories}
+        cartCount={6}
+        cart={{
+          items: [
+            { id: "l1", name: "Tidewalk Slim Classic", variant: "Black · assorted US 5–10", quantity: 4, unitLabel: "cases", total: 806.4, msrpTotal: 2304, image: pack("#f4f4f4", "#1a1a1e") },
+            { id: "l2", name: "Tidewalk Kids Shoreline", variant: "Coral · US 11–3", quantity: 2, unitLabel: "cases", total: 300, image: pack("#f4f4f4", "#fb6f5c") },
+          ],
+          subtotal: 1106.4,
+          removeAction: noopAction,
+        }} accountLabel="Dana" wishlistHref="/lists" drawerLinks={[{ label: "Quick order", href: "/quick-order" }, { label: "Orders", href: "/orders" }]} />
       <AccountBar
         organization="FreshWay Markets"
         unit="Store #112 · Columbus, OH"
