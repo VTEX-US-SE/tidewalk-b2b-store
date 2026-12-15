@@ -2,9 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { BffError, bffBaseUrl } from "@/lib/bff/client";
+import { BffError, bffBaseUrl, createBffClient } from "@/lib/bff/client";
 import type { SkuQuantity } from "@/lib/bff/contract";
-import { bffSignIn } from "@/lib/bff-auth";
 import { bffForRequest, clearSession, readSessionCookie, writeSession } from "@/lib/session";
 
 /**
@@ -47,22 +46,31 @@ function skuQuantities(formData: FormData): SkuQuantity[] {
 
 /* ---------- session ---------- */
 
-export type SignInState = { error?: string; email?: string };
+export type SignInState = { error?: string; login?: string };
 
-/** Sign-in form: the BFF authenticates the VTEX user (see lib/bff-auth.ts) and returns the session token. */
+/** Sign-in form: the BFF authenticates the VTEX user (POST /v1/auth/login) and returns the VTEX ID token. */
 export async function signIn(_prev: SignInState, formData: FormData): Promise<SignInState> {
-  const email = String(formData.get("email") ?? "").trim();
+  const login = String(formData.get("login") ?? formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
-  if (!bffBaseUrl()) return { error: "Sign-in needs the BFF. Set BFF_URL to connect it.", email };
-  if (!email || !password) return { error: "Enter your email and password.", email };
-  const r = await bffSignIn(email, password);
-  if (!r.ok) return { error: r.error, email };
-  await writeSession({ token: r.token });
+  if (!bffBaseUrl()) return { error: "Sign-in needs the BFF. Set BFF_URL to connect it.", login };
+  if (!login || !password) return { error: "Enter your username or email and your password.", login };
+  let token = "";
+  try {
+    token = (await createBffClient().signIn({ login, password })).token;
+  } catch (e) {
+    const code = e instanceof BffError ? e.code : "";
+    return { error: code === "UNAUTHENTICATED" || code === "FORBIDDEN" ? "Username or password is incorrect." : messageOf(e), login };
+  }
+  if (!token) return { error: "The BFF answered without a session token.", login };
+  await writeSession({ token });
   revalidatePath("/", "layout");
-  redirect("/");
+  const to = String(formData.get("redirectTo") ?? "");
+  redirect(to.startsWith("/") && !to.startsWith("//") ? to : "/");
 }
 
 export async function logout() {
+  const c = await bffForRequest();
+  await c?.signOut().catch(() => null);
   await clearSession();
   revalidatePath("/", "layout");
   redirect("/login");

@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { BffError, bffBaseUrl, createBffClient } from "./bff/client";
-import type { Contract as BffContractRecord, Me } from "./bff/contract";
+import type { Contract as BffContractRecord, Me, Organization as BffOrganization } from "./bff/contract";
 import { IS_PRICE_KEY } from "./data/is-mapping";
 import type { Contract, CustomerProfile, Organization, OrgUnit, PriceList, RoleKey, User } from "./domain/types";
 
@@ -101,7 +101,8 @@ const has = (list: string[], re: RegExp) => list.some((x) => re.test(x));
 /** Maps the BFF's roles and storefront resources to what the UI shows or hides (display only; the BFF enforces). */
 export function permissionsFrom(me: Me) {
   const all = [...me.roles, ...me.resources];
-  const sell = has(all, /sales|telesales|impersonat|call.?center/i);
+  // Reps hold Buyer + Contract Manager roles too, so the BFF's `kind` decides, not role names.
+  const sell = me.kind === "sales-rep";
   return {
     buy: Boolean(me.organization || me.actingAs) && (has(all, /buy|order|purchas|admin/i) || sell),
     approve: has(all, /approv/i),
@@ -122,7 +123,14 @@ function roleKeys(me: Me): RoleKey[] {
 }
 
 /** Builds the session from the BFF's getMe and getContract answers. Pure: used by getSessionState and tests. */
-export function sessionFromMe(me: Me, contract: BffContractRecord | null, token: string, actingAs: string | null): Session {
+export function sessionFromMe(
+  me: Me,
+  contract: BffContractRecord | null,
+  token: string,
+  actingAs: string | null,
+  org: BffOrganization | null = null,
+): Session {
+  const unitDetail = org?.units.find((u) => u.id === me.orgUnit?.id) ?? null;
   const orgId = me.actingAs?.organizationId ?? me.organization?.id ?? null;
   const orgName = me.actingAs?.name ?? me.organization?.name ?? "";
   const user: User = {
@@ -141,20 +149,22 @@ export function sessionFromMe(me: Me, contract: BffContractRecord | null, token:
       name: orgName,
       contractId: contract?.id ?? me.contractId ?? "",
       profile: (contract?.customerClass ?? "") as CustomerProfile,
-      region: "East",
-      salesRepId: "",
+      region: org?.region ?? "East",
+      salesRepId: me.salesRep?.id ?? org?.salesRep?.id ?? "",
     };
     const unit: OrgUnit = {
       id: me.orgUnit?.id ?? orgId,
       organizationId: orgId,
       parentId: me.orgUnit?.parentId ?? null,
       name: me.orgUnit?.name ?? orgName,
-      kind: me.orgUnit?.parentId ? "Store" : "HQ",
-      address: { street: "", city: "", state: "", zip: "" },
-      costCenters: [],
-      // Approval limits live in VTEX buying policies; the BFF applies them.
-      approvalLimit: Number.NaN,
-      discountLimitPct: Number.NaN,
+      kind: me.orgUnit?.kind === "Store" ? "Store" : "HQ",
+      address: unitDetail?.address
+        ? { street: unitDetail.address.street, city: unitDetail.address.city, state: unitDetail.address.state, zip: unitDetail.address.zip }
+        : { street: "", city: "", state: "", zip: "" },
+      costCenters: (unitDetail?.costCenters ?? (me.costCenter ? [me.costCenter] : [])).map((c) => ({ id: c.id, code: c.code, name: c.name })),
+      // Limits come from VTEX buying policies via the BFF (display only; the BFF enforces). NaN = no rule.
+      approvalLimit: unitDetail?.approvalLimitCents != null ? unitDetail.approvalLimitCents / 100 : Number.NaN,
+      discountLimitPct: unitDetail?.discountLimitPct ?? Number.NaN,
     };
     context = {
       organization,
@@ -166,10 +176,10 @@ export function sessionFromMe(me: Me, contract: BffContractRecord | null, token:
         priceListId: IS_PRICE_KEY,
         collections: contract?.collections ?? [],
         paymentTerms: contract?.paymentTerms ?? [],
-        tradePolicy: contract?.tradePolicy ?? "1",
+        tradePolicy: contract?.tradePolicy ?? me.tradePolicy ?? "1",
         creditLimit: contract?.creditLimitCents ?? 0,
       },
-      priceList: { id: IS_PRICE_KEY, name: contract?.priceTable ?? "" },
+      priceList: { id: IS_PRICE_KEY, name: me.priceTable ?? contract?.priceTable ?? "" },
     };
   }
   return {
@@ -193,9 +203,12 @@ export async function getSessionState(): Promise<SessionState> {
   const client = createBffClient({ userToken: cookie.token, actingAs: cookie.actingAs ?? null });
   try {
     const me = await client.getMe();
-    const contractId = me.contractId;
-    const contract = contractId ? await client.getContract(contractId).catch(() => null) : null;
-    return { status: "signed-in", session: sessionFromMe(me, contract, cookie.token, cookie.actingAs ?? null) };
+    const orgId = me.actingAs?.organizationId ?? me.organization?.id ?? null;
+    const [contract, org] = await Promise.all([
+      me.contractId ? client.getContract(me.contractId).catch(() => null) : null,
+      orgId ? client.getOrganization(orgId).catch(() => null) : null,
+    ]);
+    return { status: "signed-in", session: sessionFromMe(me, contract, cookie.token, cookie.actingAs ?? null, org) };
   } catch (e) {
     if (e instanceof BffError && e.code === "UNAUTHENTICATED") return { status: "signed-out" };
     return { status: "error", message: (e as Error).message };

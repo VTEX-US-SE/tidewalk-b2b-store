@@ -7,8 +7,8 @@ export function SignInForm() {
   return (
     <form action={action} className="mt-6 space-y-4" noValidate>
       <div>
-        <label htmlFor="email" className="block text-sm font-semibold text-[#1A1A1E]">Email</label>
-        <input id="email" name="email" type="email" autoComplete="username" required defaultValue={state.email}
+        <label htmlFor="login" className="block text-sm font-semibold text-[#1A1A1E]">Username or email</label>
+        <input id="login" name="login" type="text" autoComplete="username" autoCapitalize="none" required defaultValue={state.login}
           aria-invalid={Boolean(state.error)} aria-describedby={state.error ? "signin-error" : undefined}
           className="mt-1 w-full border border-[#D2D2D2] px-3 py-2.5 text-sm focus:border-[#1A1A1E] focus:outline-none" />
       </div>
