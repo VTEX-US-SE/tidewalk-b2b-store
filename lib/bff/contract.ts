@@ -270,6 +270,8 @@ export interface SavedCart {
 }
 
 export interface CartLine {
+  /** Line id for updates: the orderForm item's uniqueId. */
+  itemId: string;
   skuId: string;
   productId: string;
   name: string;
@@ -608,6 +610,12 @@ export interface BffContract {
   getCart(): Promise<Cart>;
   /** write */
   addToCart(items: SkuQuantity[]): Promise<Cart>;
+  /** write: sets a line's quantity; quantity 0 removes the line. */
+  updateCartItem(input: { itemId: string; quantity: number }): Promise<Cart>;
+  /** write: same as updateCartItem with quantity 0. */
+  removeCartItem(itemId: string): Promise<Cart>;
+  /** write: empties the cart. */
+  clearCart(): Promise<Cart>;
   resolveQuickOrder(input: QuickOrderInput): Promise<QuickOrderResult>;
   // 04, 09
   /** write */

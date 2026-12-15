@@ -178,10 +178,16 @@ Request: `{ "items": [{ "skuId": "2001", "quantity": 96 }] }`. Response: the lis
 
 #### `GET /cart` → `getCart()`
 ```json
-{ "id": "of-abc", "items": [{ "skuId": "2001", "productId": "1001", "name": "Harbor Slide Navy US W 7", "quantity": 96, "unitPriceCents": 1190, "listUnitPriceCents": 1890, "totalCents": 114240 }], "subtotalCents": 114240, "discountCents": 0, "totalCents": 114240 }
+{ "id": "of-abc", "items": [{ "itemId": "A1B2C3", "skuId": "2001", "productId": "1001", "name": "Harbor Slide Navy US W 7", "quantity": 96, "unitPriceCents": 1190, "listUnitPriceCents": 1890, "totalCents": 114240 }], "subtotalCents": 114240, "discountCents": 0, "totalCents": 114240 }
 ```
 #### `POST /cart/items` → `addToCart(items)` (**write**)
 Request: `{ "items": [{ "skuId": "2001", "quantity": 48 }] }`. Response: the cart.
+#### `PATCH /cart/items/{itemId}` → `updateCartItem({ itemId, quantity })` (**write**)
+Request: `{ "quantity": 96 }`; `0` removes the line. `itemId` is the cart line's `itemId` (orderForm item `uniqueId`). VTEX: `POST /api/checkout/pub/orderForm/{orderFormId}/items/update` with `{ "orderItems": [{ "index": <line index>, "quantity": 96 }] }`. Response: the cart.
+#### `DELETE /cart/items/{itemId}` → `removeCartItem(itemId)` (**write**)
+Same as `updateCartItem` with quantity `0`. Response: the cart.
+#### `DELETE /cart/items` → `clearCart()` (**write**)
+VTEX: `POST /api/checkout/pub/orderForm/{orderFormId}/items/removeAll`. Response: the empty cart.
 
 #### `POST /quick-order/resolve` → `resolveQuickOrder(input)` (read-only)
 Turns pasted text, CSV rows or SKU codes into cart lines; nothing is added.
@@ -333,7 +339,7 @@ Products (tiles, PDP, search) come from seglobal4's public Intelligent Search in
 | `/catalog` | `getPriceForSkus`, `getInventory`, `listShoppingLists` | prices, tier `tierMinQuantity`, stock `byWarehouse`, wishlist membership |
 | `/products/[id]` | `getPriceForSkus` (tier rows), `getInventory`, `listReviews`, `listQuotas`, `listShoppingLists`; writes `addToCart`, `setShoppingListItems` | tiers `unitPriceCents` per quantity break, `byWarehouse`, reviews `average/total/items[].author/location/rating/title/text/createdAt`, quota `remaining` |
 | `/quick-order` | `resolveQuickOrder`; write `addToCart` | `lines[].code/skuId/name/quantity/unitPriceCents`, `errors[].line/code/reason` |
-| `/cart` | `getCart`, `getPriceForSkus`, `checkQuota`, `listAddresses`, `listCostCenters`; writes `placeOrder`, `saveCart`, `createQuote` | cart lines `name/quantity/unitPriceCents/listUnitPriceCents/totalCents`, totals, quota `violations`, address and cost center pickers |
+| `/cart` | `getCart`, `getPriceForSkus`, `checkQuota`, `listAddresses`, `listCostCenters`; writes `updateCartItem`, `removeCartItem`, `clearCart`, `placeOrder`, `saveCart`, `createQuote` | cart lines `itemId/name/quantity/unitPriceCents/listUnitPriceCents/totalCents`, totals, quota `violations`, address and cost center pickers |
 | `/lists` | `listShoppingLists`, `listSavedCarts`, `getPriceForSkus`; writes `createShoppingList`, `setShoppingListItems`, `addToCart` | list `id/name/createdAt/items`; saved cart `id/name/createdAt/ownerId/items` |
 | `/quotes` | `listQuotes` | `id/name/status/createdAt/expiresAt/createdBy/organizationName/itemCount/requestedDiscountPct/offeredDiscountPct/totalCents/orderId` |
 | `/quotes/[id]` | `getQuote`; writes `submitQuote`, `acknowledgeQuote`, `reviseQuote`, `declineQuote`, `retractQuoteToDraft`, `convertQuoteToCart`, `addQuoteComment` | all of `Quote`: `items[].name/size/quantity/listUnitPriceCents/quotedUnitPriceCents`, `comments[]`, `status`, `version` |

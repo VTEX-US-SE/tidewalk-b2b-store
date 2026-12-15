@@ -89,6 +89,22 @@ describe("createBffClient", () => {
     expect(r.token).toBe("vtex-id");
   });
 
+  it("updates, removes and clears cart lines", async () => {
+    const f = mockFetch({ id: "of1", items: [] });
+    const bff = createBffClient({ baseUrl: "https://bff.example.com", fetch: f });
+    await bff.updateCartItem({ itemId: "A1B2", quantity: 0 });
+    let c = lastCall(f);
+    expect(c.url).toBe("https://bff.example.com/v1/cart/items/A1B2");
+    expect(c.init.method).toBe("PATCH");
+    expect(JSON.parse(String(c.init.body))).toEqual({ quantity: 0 });
+    await bff.removeCartItem("A1B2");
+    c = lastCall(f);
+    expect([c.init.method, c.url]).toEqual(["DELETE", "https://bff.example.com/v1/cart/items/A1B2"]);
+    await bff.clearCart();
+    c = lastCall(f);
+    expect([c.init.method, c.url]).toEqual(["DELETE", "https://bff.example.com/v1/cart/items"]);
+  });
+
   it("encodes path ids", async () => {
     const f = mockFetch({});
     await createBffClient({ baseUrl: "https://bff.example.com", fetch: f }).getOrder("1500/01");

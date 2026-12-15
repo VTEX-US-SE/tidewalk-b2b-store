@@ -136,6 +136,9 @@ export function createBffClient(opts: BffClientOptions = {}): BffContract {
     saveCart: (name) => post("/saved-carts", { name }),
     getCart: () => get("/cart"),
     addToCart: (items) => post("/cart/items", { items }),
+    updateCartItem: ({ itemId, quantity }) => call("PATCH", `/cart/items/${enc(itemId)}`, { quantity }),
+    removeCartItem: (itemId) => call("DELETE", `/cart/items/${enc(itemId)}`),
+    clearCart: () => call("DELETE", "/cart/items"),
     resolveQuickOrder: (input) => post("/quick-order/resolve", input),
 
     placeOrder: (input) => post("/orders", input),
