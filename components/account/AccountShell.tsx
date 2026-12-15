@@ -12,7 +12,7 @@ export async function AccountShell({ children }: { children: ReactNode }) {
   const s = await getSession();
   const org = s?.context?.organization.name ?? (s?.user.roles.includes("sales-rep") || s?.user.roles.includes("ops") ? "Tidewalk Footwear" : "");
   return (
-    <div className="tw-account mx-auto grid w-full max-w-[1440px] gap-6 px-4 py-6 md:grid-cols-[15rem_1fr] md:px-6" style={{ fontFamily: "var(--tw-font, inherit)" }}>
+    <div className="tw-account mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-6 px-4 py-6 md:grid-cols-[15rem_1fr] md:px-6" style={{ fontFamily: "var(--tw-font, inherit)" }}>
       <aside className="md:sticky md:top-4 md:self-start">
         <details className="md:hidden rounded border border-[var(--tw-gray-300,#D2D2D2)] p-3">
           <summary className="cursor-pointer text-sm font-semibold">Account menu</summary>

@@ -50,3 +50,10 @@
 /* Sidebar: the skin's global link color must not hide the active item. */
 .tw-account nav[aria-label="Account"] a { color: var(--tw-ink, #1a1a1e); text-decoration: none; }
 .tw-account nav[aria-label="Account"] a[aria-current="page"] { color: var(--tw-white, #fff); background: var(--tw-ink, #1a1a1e); }
+
+/* Narrow screens: wide tables scroll inside their card instead of widening the page. */
+.tw-account main { min-width: 0; }
+.tw-account .tw-acc-card__body, .tw-account .overflow-x-auto { overflow-x: auto; }
+@media (max-width: 767px) {
+  .tw-account table.dense { display: block; overflow-x: auto; white-space: nowrap; }
+}
