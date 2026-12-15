@@ -2143,3 +2143,129 @@ a.tw-mega__title:hover {
 .tw-cart__empty .tw-btn--square {
   margin-top: 16px;
 }
+
+/* ---------- EmptyState ---------- */
+.tw-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 64px 24px;
+  text-align: center;
+  background: var(--tw-gray-50);
+  color: var(--tw-ink);
+}
+.tw-empty--compact {
+  padding: 28px 16px;
+}
+.tw-empty__mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--tw-white);
+  border: 1px solid var(--tw-gray-300);
+  color: var(--tw-muted-2);
+  font-size: 22px;
+  font-weight: 700;
+}
+.tw-empty--error .tw-empty__mark {
+  border-color: var(--tw-red);
+  color: var(--tw-red);
+}
+.tw-empty--bff .tw-empty__mark {
+  color: var(--tw-info);
+  border-color: var(--tw-info);
+}
+.tw-empty__title {
+  margin: 0;
+  font-size: var(--tw-fs-lg);
+  font-weight: 800;
+}
+.tw-empty__msg {
+  max-width: 52ch;
+  font-size: var(--tw-fs-sm);
+  color: var(--tw-muted);
+}
+.tw-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+/* ---------- Skeletons ---------- */
+@keyframes tw-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.tw-skel {
+  display: block;
+  max-width: 100%;
+  background: linear-gradient(90deg, var(--tw-gray-100) 0%, #ececec 40%, var(--tw-gray-100) 80%) 0 0 / 200% 100%;
+  animation: tw-shimmer 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tw-skel {
+    animation: none;
+  }
+}
+.tw-skel-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tw-skel-tile__img {
+  aspect-ratio: 1;
+  width: 100%;
+}
+.tw-skel-row {
+  display: flex;
+  gap: 10px;
+}
+.tw-skel-row--wrap {
+  flex-wrap: wrap;
+  max-width: 420px;
+  gap: 8px 25px;
+}
+.tw-skel-pdp {
+  display: grid;
+  gap: 24px;
+}
+.tw-skel-pdp__gallery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.tw-skel-pdp__info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@media (min-width: 1024px) {
+  .tw-skel-pdp {
+    grid-template-columns: 1fr 410px;
+    gap: 36px;
+  }
+}
+.tw-skel-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tw-skel-table th,
+.tw-skel-table td,
+.tw-skel-tr td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--tw-gray-100);
+  text-align: left;
+}
+.tw-skel-table thead th {
+  background: var(--tw-gray-50);
+}

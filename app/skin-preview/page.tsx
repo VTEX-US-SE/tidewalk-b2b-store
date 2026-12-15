@@ -16,6 +16,10 @@ import {
   SiteFooter,
   SiteHeader,
   SignInForm,
+  EmptyState,
+  TileGridSkeleton,
+  PdpSkeleton,
+  TableSkeleton,
   SizeSelector,
   Swatches,
   sampleCategories,
@@ -207,6 +211,16 @@ export default function SkinPreview() {
             ]}
           />
         </div>
+      </div>
+
+      <div className="tw-container tw-preview-section" style={{ display: "grid", gap: 24 }}>
+        <SectionTitle title="States" />
+        <EmptyState kind="bff" resource="your orders" />
+        <EmptyState kind="empty" resource="saved lists" action={{ label: "Browse the catalog", href: "/catalog" }} compact />
+        <EmptyState kind="error" resource="quotes" retryHref="/skin-preview" action={{ label: "Contact your rep", href: "/organization" }} compact />
+        <TileGridSkeleton count={4} />
+        <PdpSkeleton />
+        <TableSkeleton rows={4} columns={5} />
       </div>
 
       <div className="tw-container tw-preview-section">

@@ -36,8 +36,10 @@ Sticky, shadow on scroll; TIDEWALK wordmark left, centered nav with mega menu (h
 | `drawerLinks` | `{ label; href }[]` | extra links in the mobile drawer |
 | `overlay` | `boolean` | transparent, white text over a full-bleed hero until scroll (home) |
 
+| `cart` | `CartDrawerData` | when set, the bag icon opens the slide-in CartDrawer instead of linking to `cartHref` |
+
 ```tsx
-<SiteHeader categories={sampleCategories} cartCount={36} accountLabel="Dana" overlay />
+<SiteHeader categories={categories} cartCount={count} accountLabel={session.user.firstName} cart={{ items, subtotal }} />
 ```
 
 `sampleCategories` is example data; build real columns from the catalog.
@@ -57,7 +59,7 @@ B2B strip under the header. All presentational; the persona switcher and the sto
 | `redirectTo` | `string` | hidden field `redirectTo` |
 | `impersonating` | `{ customerName; stopAction }` | red "Acting for X · Stop" pill |
 
-One line from 1024px: profile, price list, sales rep and DC sit inline at 1600px and up, and in a "More ▾" dropdown below that (and on mobile). Keep `actions` short (two or three links).
+Renders **nothing** when it has no session data (no organization, unit, personas, impersonation or actions): there are no placeholder users anywhere in the skin. One line from 1024px: profile, price list, sales rep and DC sit inline at 1600px and up, and in a "More ▾" dropdown below that (and on mobile). Keep `actions` short (two or three links).
 
 ```tsx
 <AccountBar organization={ctx.organization.name} unit={ctx.unit.name} priceList={ctx.priceList.name}
@@ -177,3 +179,50 @@ Scroll-snap row with arrows (desktop) and dots. `label` (required), `perView={{ 
 ## Banner images (local only)
 
 `node scripts/fetch-banners.mjs <source-home-url> --exclude <source-brand>` downloads the source home's campaign images into `public/local-assets/banners/` (gitignored) with `manifest.json` (`file, width, height, alt, section, url`). Look at every kept file; delete any showing the source logo or name, then `node scripts/fetch-banners.mjs --prune`.
+
+## SignInForm
+
+`{ action; error?; pending?; defaultEmail?; redirectTo?; forgotHref? ("/login?forgot=1"); title? ("Sign in") }`. Email + password fields, "Forgot password?", square black **Sign in** button, and a B2B note: accounts are created by the company admin. Posts `email`, `password` and `redirectTo`.
+
+```tsx
+"use client";
+const [state, action, pending] = useActionState(signIn, {});
+<SignInForm action={action} error={state.error} pending={pending} />
+```
+
+## CartDrawer (client)
+
+Right-side slide-in bag. Usually opened from SiteHeader via its `cart` prop; can be used on its own.
+
+`CartDrawerData = { items: CartLine[]; subtotal; currency? ("USD"); note? ("Freight and tax are calculated at checkout."); viewBagHref? ("/cart"); checkoutHref? ("/cart?step=checkout"); removeAction? }`. `removeAction` receives `itemId`.
+`CartLine = { id; name; href?; image?; variant? ("Black · US 7"); quantity; unitLabel? ("cases"); total; msrpTotal? }` (totals are line totals).
+Standalone: `<CartDrawer {...data} open={open} onClose={() => setOpen(false)} />`. With no items it shows an empty state with "Shop the catalog" and "Quick order".
+
+## EmptyState
+
+One shared block for empty, not-connected and error states. Server component.
+
+| prop | type | |
+|---|---|---|
+| `kind` | `"empty" \| "bff" \| "error"` (default `"empty"`) | |
+| `resource` | `string` | builds the default title: "No {resource} yet" / "Connect the BFF to load {resource}" / "We couldn't load {resource}" |
+| `title`, `message` | `string`, `ReactNode` | override the defaults |
+| `action` | `{ label; href }` | primary link |
+| `retryHref` | `string` | `kind="error"` only: "Try again" link |
+| `children` | `ReactNode` | extra controls, e.g. a client button calling `reset()` in `error.tsx` |
+| `compact` | `boolean` | less padding inside cards / tables |
+
+```tsx
+<EmptyState kind="bff" resource="your orders" />
+<EmptyState resource="saved lists" action={{ label: "Browse the catalog", href: "/catalog" }} />
+<EmptyState kind="error" resource="quotes" retryHref="/quotes" />
+```
+
+## Skeletons
+
+For `loading.tsx` files. All server components with a shimmer (off with reduced motion).
+
+- `<TileGridSkeleton count={8} />`: PLP grid (same columns as `.tw-grid-tiles`).
+- `<PdpSkeleton />`: 2x2 gallery + title, price, swatches, sizes, button.
+- `<TableSkeleton rows={6} columns={5} />`: full table; `asRows` returns only `<tr>`s to drop into an existing `<tbody>`.
+- `<Skeleton width height radius />`: a single block.
