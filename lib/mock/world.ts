@@ -218,7 +218,8 @@ function fromSeed(seed: B2bSeed, products: Product[]): World {
   });
   orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  const firstBuyer = users.find((u) => u.roles.includes("buyer") && !u.roles.includes("org-admin"));
+  // The saved cart's owner (the default demo persona) starts with a cart and a wishlist.
+  const firstBuyer = users.find((u) => u.id === savedCarts[0]?.ownerId) ?? users.find((u) => u.roles.includes("buyer") && !u.roles.includes("approver"));
   const starterCart = firstBuyer ? savedCarts.find((c) => c.ownerId === firstBuyer.id)?.lines.slice(0, 2) ?? [] : [];
 
   return {
