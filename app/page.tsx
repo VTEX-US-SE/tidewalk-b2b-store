@@ -1,28 +1,36 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { reorder } from "@/app/actions";
-import { QuickOrderForm } from "@/components/QuickOrderForm";
-import { Badge, Card, OrderStatusBadge, PageHeader, QuoteStatusBadge, btn } from "@/components/ui";
+import { AccountDashboard } from "@/components/b2b/AccountDashboard";
+import { B2bProductTile } from "@/components/b2b/B2bProductTile";
+import { localBanners, pickBanner } from "@/components/b2b/banners";
+import { DepartmentTiles, PreSeasonHero, VolumePromo, daysUntil, preseasonDeadline, type DepartmentTile } from "@/components/b2b/HomeBlocks";
+import { imageOf, stockAt, tiersOf } from "@/components/b2b/product-view";
+import { Carousel } from "@/components/site/Carousel";
+import { SectionTitle } from "@/components/site/SectionTitle";
+import { OrderStatusBadge } from "@/components/ui";
 import { catalogQuery, deliveryView, openBalance, quotaFor, repForOrganization, visibleOrders } from "@/lib/commerce";
 import { getData } from "@/lib/data";
 import { demo } from "@/lib/data/demo-store";
-import { normalizeTiers } from "@/lib/domain/pricing";
-import { formatDate, formatUsd } from "@/lib/format";
+import type { Product } from "@/lib/domain/types";
+import { formatUsd } from "@/lib/format";
+import { world } from "@/lib/mock/world";
 import { visibleQuotes } from "@/lib/quotes";
 import { getSession } from "@/lib/session";
 
 const capabilities = [
-  { n: 1, title: "Onboard the organization", href: "/organization" },
-  { n: 2, title: "Catalog and prices by customer", href: "/catalog" },
-  { n: 3, title: "Find and buy", href: "/catalog" },
-  { n: 4, title: "Bulk and repeat orders", href: "/quick-order" },
-  { n: 5, title: "Quotes", href: "/quotes" },
-  { n: 6, title: "Assisted selling", href: "/assisted" },
-  { n: 7, title: "Approval workflow", href: "/approvals" },
-  { n: 8, title: "Quotas for new products", href: "/quotas" },
-  { n: 9, title: "Order tracking", href: "/orders" },
-  { n: 10, title: "Two distribution centers", href: "/distribution" },
+  { n: "01", title: "Onboard the organization", href: "/organization" },
+  { n: "02", title: "Catalog and prices by customer", href: "/catalog" },
+  { n: "03", title: "Find and buy", href: "/catalog" },
+  { n: "04", title: "Bulk and repeat orders", href: "/quick-order" },
+  { n: "05", title: "Quotes", href: "/quotes" },
+  { n: "06", title: "Assisted selling", href: "/assisted" },
+  { n: "07", title: "Approval workflow", href: "/approvals" },
+  { n: "08", title: "Quotas for new products", href: "/quotas" },
+  { n: "09", title: "Order tracking", href: "/orders" },
+  { n: "10", title: "Two distribution centers", href: "/distribution" },
 ];
+
+const DEPARTMENTS = ["Women", "Men", "Kids"];
 
 export default async function Home() {
   const s = await getSession();
@@ -32,156 +40,211 @@ export default async function Home() {
   const orders = visibleOrders(s);
   const ctx = s.context;
 
-  if (!ctx) {
-    // Internal team without an active buyer: rep or ops dashboard.
-    const waiting = quotes.filter((q) => q.status === "submitted");
-    const pending = orders.filter((o) => o.status === "pending-approval");
-    return (
-      <>
-        <PageHeader title={`Good day, ${s.user.name.split(" ")[0]}`} subtitle={s.user.title}
-          actions={s.can.sell ? <Link href="/assisted" className={btn.primary}>Shop for a customer</Link> : <Link href="/orders" className={btn.primary}>All orders</Link>} />
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Card title={`Quotes waiting for you (${waiting.length})`}>
-            {waiting.length ? <ul className="text-sm">{waiting.map((q) => <li key={q.id} className="py-1"><Link href={`/quotes/${q.id}`} className={btn.link}>{q.id} {q.name}</Link></li>)}</ul> : <p className="text-sm text-slate-600">None.</p>}
-          </Card>
-          <Card title={`Customer orders on hold (${pending.length})`}>
-            {pending.length ? <ul className="text-sm">{pending.map((o) => <li key={o.id} className="flex justify-between py-1"><Link href={`/orders/${o.id}`} className={btn.link}>{o.id}</Link><span>{formatUsd(o.total)}</span></li>)}</ul> : <p className="text-sm text-slate-600">None.</p>}
-          </Card>
-          <Card title="Latest orders">
-            <ul className="text-sm">{orders.slice(0, 5).map((o) => <li key={o.id} className="flex items-center justify-between gap-2 py-1"><Link href={`/orders/${o.id}`} className={btn.link}>{o.id}</Link><OrderStatusBadge status={o.status} /></li>)}</ul>
-          </Card>
-        </div>
-        <Capabilities />
-      </>
-    );
-  }
+  if (!ctx) return <InternalHome name={s.user.name} title={s.user.title} canSell={s.can.sell} quotes={quotes} orders={orders} />;
 
   const rep = repForOrganization(ctx.organization.id);
   const delivery = deliveryView(ctx.unit);
-  const open = openBalance(ctx.organization.id);
   const owner = s.buyer?.id ?? s.user.id;
-  const saved = demo().savedCarts.filter((c) => c.ownerId === owner);
-  const actionQuotes = quotes.filter((q) => q.organizationId === ctx.organization.id && ["draft", "countered"].includes(q.status));
-  const approvals = s.can.approve ? demo().orders.filter((o) => o.organizationId === ctx.organization.id && o.status === "pending-approval") : [];
-  const myOrders = orders.filter((o) => o.organizationId === ctx.organization.id).slice(0, 5);
+  const favorites = demo().wishlists.get(owner) ?? new Set<string>();
   const catalog = await getData().searchProducts(catalogQuery(ctx));
-  const fresh = catalog.products.filter((p) => p.isNew);
+  const products = catalog.products;
+  const fresh = products.filter((p) => p.isNew);
+  const bestSellers = rankForProfile(products, ctx.organization.profile).slice(0, 10);
+  const dcLabel = `${delivery.homeDc.city}, ${delivery.homeDc.state}`;
+
+  const deadline = preseasonDeadline();
+  const banners = localBanners();
+  const hero = pickBanner(banners, [/hero|holiday|main|home-?1/i]);
+  const anchor = bestSellers[0] ?? products[0];
+  const quotaTotals = rep
+    ? fresh.map((p) => quotaFor(rep.id, p.id)).filter((q): q is NonNullable<typeof q> => Boolean(q))
+    : [];
+  const quotaNote = rep && quotaTotals.length
+    ? `${rep.name.split(" ")[0]} has ${quotaTotals.reduce((n, q) => n + q.remaining, 0).toLocaleString("en-US")} pairs of new-style allocation left for your territory.`
+    : undefined;
+
+  const tiles: DepartmentTile[] = [
+    ...DEPARTMENTS.map((d) => {
+      const inDept = products.filter((p) => p.department === d);
+      return { label: d, href: `/catalog?dept=${d}`, image: imageOf(inDept[0] ?? anchor), count: inDept.length };
+    }),
+    (() => {
+      const acc = products.filter((p) => p.category === "Accessories" || p.category === "Swimwear");
+      return { label: "Swim & accessories", href: "/catalog?category=Accessories", image: imageOf(acc[0] ?? anchor), count: acc.length };
+    })(),
+    { label: "New releases", href: "/catalog?new=1", image: imageOf(fresh[0] ?? anchor), count: fresh.length },
+  ].filter((t) => t.count > 0).slice(0, 4);
+
+  const tileFor = (p: Product) => (
+    <B2bProductTile
+      p={p}
+      priceListId={ctx.priceList.id}
+      favorite={favorites.has(p.id)}
+      quota={p.isNew && rep ? quotaFor(rep.id, p.id) : null}
+      homeStock={stockAt(p, delivery.home)}
+      dcLabel={delivery.homeDc.city}
+      back="/"
+      compact
+    />
+  );
 
   return (
-    <>
-      <PageHeader
-        title={`${ctx.organization.name}`}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-2">
-            <Badge tone="tide">{ctx.organization.profile}</Badge>
-            <span>{ctx.unit.name} · {ctx.unit.address.city}, {ctx.unit.address.state}</span>
-            <span>· Price list: <strong>{ctx.priceList.name}</strong></span>
-            {s.isImpersonating ? <Badge tone="amber">Rep acting as {s.buyer?.name}</Badge> : null}
-          </span>
-        }
-        actions={<Link href="/catalog" className={btn.primary}>Shop the catalog</Link>}
+    <div>
+      <AccountDashboard
+        orgName={ctx.organization.name}
+        profile={ctx.organization.profile}
+        unitName={ctx.unit.name}
+        priceListName={ctx.priceList.name}
+        isImpersonating={s.isImpersonating}
+        actingAsName={s.buyer?.name}
+        canBuy={s.can.buy}
+        quickOrderExamples={products.filter((p) => !p.isNew).flatMap((p) => p.skus.slice(0, 1).map((k) => k.id)).slice(0, 3)}
+        recentOrders={orders.filter((o) => o.organizationId === ctx.organization.id)}
+        quotes={quotes.filter((q) => q.organizationId === ctx.organization.id && ["draft", "countered"].includes(q.status))}
+        approvals={s.can.approve ? demo().orders.filter((o) => o.organizationId === ctx.organization.id && o.status === "pending-approval") : []}
+        savedCarts={demo().savedCarts.filter((c) => c.ownerId === owner)}
+        credit={{ limit: ctx.contract.creditLimit, open: openBalance(ctx.organization.id) }}
+        paymentTerms={ctx.contract.paymentTerms}
+        dc={delivery.homeDc}
+        dcEta={delivery.eta(delivery.home)}
+        rep={rep}
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Quick order" className="lg:col-span-2" actions={<Link href="/quick-order" className={`${btn.link} text-sm`}>CSV upload and more</Link>}>
-          <QuickOrderForm compact examples={catalog.products.filter((p) => !p.isNew).flatMap((p) => p.skus.slice(0, 1).map((k) => k.id)).slice(0, 3)} />
-        </Card>
-
-        <Card title="Account">
-          <dl className="grid grid-cols-2 gap-y-1 text-sm">
-            <dt className="text-slate-500">Terms</dt><dd className="text-right">{ctx.contract.paymentTerms.join(" / ")}</dd>
-            <dt className="text-slate-500">Credit limit</dt><dd className="text-right">{formatUsd(ctx.contract.creditLimit)}</dd>
-            <dt className="text-slate-500">Open balance</dt><dd className="text-right">{formatUsd(open)}</dd>
-            <dt className="font-semibold">Available</dt><dd className="text-right font-semibold">{formatUsd(Math.max(0, ctx.contract.creditLimit - open))}</dd>
-            <dt className="text-slate-500">Ships from</dt><dd className="text-right">{delivery.homeDc.city}, {delivery.homeDc.state}</dd>
-            <dt className="text-slate-500">Delivery</dt><dd className="text-right">{delivery.eta(delivery.home)}</dd>
-          </dl>
-          {rep ? (
-            <div className="mt-3 rounded-md bg-sand p-3 text-sm">
-              <p className="text-xs text-slate-500">Your sales rep</p>
-              <p className="font-medium">{rep.name}</p>
-              <p className="text-xs">{rep.title}</p>
-              <p className="mt-1"><a href={`mailto:${rep.email}`} className={btn.link}>{rep.email}</a></p>
-              {rep.phone ? <p><a href={`tel:${rep.phone.replace(/\D/g, "")}`} className={btn.link}>{rep.phone}</a></p> : null}
-            </div>
-          ) : null}
-        </Card>
-
-        <Card title="Reorder recent orders" className="lg:col-span-2">
-          {myOrders.length === 0 ? <p className="text-sm text-slate-600">No orders yet.</p> : (
-            <table className="dense w-full text-sm">
-              <thead><tr><th>Order</th><th>Date</th><th>Status</th><th className="num">Total</th><th /></tr></thead>
-              <tbody>
-                {myOrders.map((o) => (
-                  <tr key={o.id}>
-                    <td><Link href={`/orders/${o.id}`} className={btn.link}>{o.id}</Link></td>
-                    <td>{formatDate(o.createdAt)}</td>
-                    <td><OrderStatusBadge status={o.status} /></td>
-                    <td className="num">{formatUsd(o.total)}</td>
-                    <td className="text-right">
-                      {s.can.buy ? <form action={reorder}><input type="hidden" name="orderId" value={o.id} /><button className="text-xs text-tide hover:underline">Reorder</button></form> : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Card>
-
-        <Card title="Needs your attention">
-          <ul className="space-y-2 text-sm">
-            {approvals.map((o) => (
-              <li key={o.id} className="flex items-center justify-between gap-2">
-                <Link href="/approvals" className={btn.link}>Approve {o.id}</Link><span>{formatUsd(o.total)}</span>
-              </li>
-            ))}
-            {actionQuotes.map((q) => (
-              <li key={q.id} className="flex items-center justify-between gap-2">
-                <Link href={`/quotes/${q.id}`} className={btn.link}>{q.id} {q.name}</Link><QuoteStatusBadge status={q.status} />
-              </li>
-            ))}
-            {saved.slice(0, 3).map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-2">
-                <Link href="/lists" className={btn.link}>Saved cart: {c.name}</Link><span className="text-xs text-slate-500">{c.lines.reduce((n, l) => n + l.quantity, 0)} units</span>
-              </li>
-            ))}
-            {approvals.length + actionQuotes.length + saved.length === 0 ? <li className="text-slate-600">Nothing pending.</li> : null}
-          </ul>
-        </Card>
-
-        <Card title="New this season" className="lg:col-span-3">
-          {fresh.length === 0 ? <p className="text-sm text-slate-600">No new-season styles in your contract.</p> : (
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {fresh.map((p) => {
-                const q = rep ? quotaFor(rep.id, p.id) : null;
-                const net = normalizeTiers(p.prices[ctx.priceList.id] ?? [])[0]?.unitPrice ?? 0;
-                return (
-                  <li key={p.id} className="rounded-md border border-slate-200 p-3 text-sm">
-                    <Link href={`/products/${p.id}`} className="font-medium hover:underline">{p.name}</Link>
-                    <p className="text-xs text-slate-500">{p.colors.join(", ")}</p>
-                    <p className="mt-1">{formatUsd(net)} net · MSRP {formatUsd(p.msrp)}</p>
-                    {q ? <p className="mt-1"><Badge tone={q.remaining > 0 ? "blue" : "red"}>{q.remaining} of {q.allocated} pairs left</Badge></p> : <p className="mt-1 text-xs text-slate-500">No allocation</p>}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
+      <div className="mt-4">
+        <PreSeasonHero
+          image={hero?.src}
+          deadline={deadline}
+          days={daysUntil(deadline)}
+          newCount={fresh.length}
+          quotaNote={quotaNote}
+        />
       </div>
-      <Capabilities />
-    </>
+
+      <DepartmentTiles tiles={tiles} />
+
+      {fresh.length ? (
+        <section data-capability="08" className="tw-container" style={{ paddingBlock: 24 }}>
+          <SectionTitle
+            title="New releases"
+            sub={rep ? `Allocated per sales rep: each style shows the pairs left in ${rep.name}'s allocation.` : "New styles in your catalog."}
+            action={{ label: "See all", href: "/catalog?new=1" }}
+          />
+          <Carousel label="New releases" perView={{ md: 3, lg: 5 }} peek>
+            {fresh.slice(0, 12).map((p) => <div key={p.id}>{tileFor(p)}</div>)}
+          </Carousel>
+        </section>
+      ) : null}
+
+      {anchor ? (
+        <VolumePromo
+          tiers={tiersOf(anchor, ctx.priceList.id)}
+          casePack={anchor.casePack}
+          image={pickBanner(banners, [/summer|editorial|promo|home-?2/i], 1)?.src ?? imageOf(anchor)}
+          priceListName={ctx.priceList.name}
+        />
+      ) : null}
+
+      {bestSellers.length ? (
+        <section data-capability="02" className="tw-container" style={{ paddingBlock: 24 }}>
+          <SectionTitle
+            title="Best sellers for your profile"
+            sub={`Most ordered by ${ctx.organization.profile} accounts, at your ${ctx.priceList.name} prices. Stock at ${dcLabel}.`}
+            action={{ label: "See all", href: "/catalog?sort=best" }}
+          />
+          <Carousel label="Best sellers for your profile" perView={{ md: 3, lg: 5 }} peek>
+            {bestSellers.map((p) => <div key={p.id}>{tileFor(p)}</div>)}
+          </Carousel>
+        </section>
+      ) : null}
+
+      <CasePackStrip />
+    </div>
   );
 }
 
-function Capabilities() {
+/** Products ranked by pairs ordered by organizations of the same profile, then by reviews. */
+function rankForProfile(products: Product[], profile: string): Product[] {
+  const orgs = new Set(world().organizations.filter((o) => o.profile === profile).map((o) => o.id));
+  const pairs = new Map<string, number>();
+  for (const o of demo().orders) {
+    if (!orgs.has(o.organizationId)) continue;
+    for (const l of o.lines) pairs.set(l.productId, (pairs.get(l.productId) ?? 0) + l.quantity);
+  }
+  return [...products]
+    .filter((p) => !p.isNew)
+    .sort((a, b) => (pairs.get(b.id) ?? 0) - (pairs.get(a.id) ?? 0) || b.reviewCount * b.rating - a.reviewCount * a.rating);
+}
+
+/** Service strip that replaces the source's consumer newsletter and student-discount blocks. */
+function CasePackStrip() {
+  const items = [
+    { cap: "04", title: "Quick order and CSV", text: "Paste SKUs or upload your order guide.", href: "/quick-order" },
+    { cap: "05", title: "Quotes", text: "Ask your rep for a better price on volume.", href: "/quotes" },
+    { cap: "07", title: "Buying policies", text: "Orders over your limit go to your approver.", href: "/approvals" },
+    { cap: "09", title: "Track orders and invoices", text: "Status, tracking and invoices in one place.", href: "/orders" },
+  ];
   return (
-    <section className="mt-6">
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">POC capabilities</h2>
-      <ol className="flex flex-wrap gap-2 text-sm">
-        {capabilities.map((c) => (
-          <li key={c.n}><Link href={c.href} className="inline-block rounded-full border border-slate-300 bg-white px-3 py-1 hover:border-tide">{c.n}. {c.title}</Link></li>
+    <section aria-label="Wholesale services" className="border-t border-black/10 bg-[#f7f5f2]">
+      <ul className="mx-auto grid max-w-[1440px] grid-cols-2 gap-px md:grid-cols-4">
+        {items.map((i) => (
+          <li key={i.title} data-capability={i.cap}>
+            <Link href={i.href} className="block h-full px-5 py-6 hover:bg-white">
+              <p className="text-[13px] font-semibold uppercase tracking-wide">{i.title}</p>
+              <p className="mt-1 text-[13px] text-black/70">{i.text}</p>
+            </Link>
+          </li>
         ))}
-      </ol>
+      </ul>
     </section>
+  );
+}
+
+function InternalHome({ name, title, canSell, quotes, orders }: {
+  name: string;
+  title: string;
+  canSell: boolean;
+  quotes: ReturnType<typeof visibleQuotes>;
+  orders: ReturnType<typeof visibleOrders>;
+}) {
+  const waiting = quotes.filter((q) => q.status === "submitted");
+  const pending = orders.filter((o) => o.status === "pending-approval");
+  return (
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-6 text-black md:px-3">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[12px] uppercase tracking-[0.12em] text-black/60">{title}</p>
+          <h1 className="text-[28px] font-medium uppercase tracking-tight">Good day, {name.split(" ")[0]}</h1>
+        </div>
+        <Link href={canSell ? "/assisted" : "/orders"} className="bg-black px-4 py-2.5 text-[13px] font-semibold uppercase tracking-wide text-white hover:bg-black/80">
+          {canSell ? "Shop for a customer" : "All orders"}
+        </Link>
+      </div>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <section data-capability="05" className="border border-black/10 p-4">
+          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em]">Quotes waiting for you ({waiting.length})</h2>
+          {waiting.length ? (
+            <ul className="text-[13px]">{waiting.map((q) => <li key={q.id} className="py-1"><Link href={`/quotes/${q.id}`} className="hover:underline">{q.id} {q.name}</Link></li>)}</ul>
+          ) : <p className="text-[13px] text-black/60">None.</p>}
+        </section>
+        <section data-capability="07" className="border border-black/10 p-4">
+          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em]">Customer orders on hold ({pending.length})</h2>
+          {pending.length ? (
+            <ul className="text-[13px]">{pending.map((o) => <li key={o.id} className="flex justify-between py-1"><Link href={`/orders/${o.id}`} className="hover:underline">{o.id}</Link><span>{formatUsd(o.total)}</span></li>)}</ul>
+          ) : <p className="text-[13px] text-black/60">None.</p>}
+        </section>
+        <section data-capability="09" className="border border-black/10 p-4">
+          <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em]">Latest orders</h2>
+          <ul className="text-[13px]">{orders.slice(0, 5).map((o) => <li key={o.id} className="flex items-center justify-between gap-2 py-1"><Link href={`/orders/${o.id}`} className="hover:underline">{o.id}</Link><OrderStatusBadge status={o.status} /></li>)}</ul>
+        </section>
+      </div>
+      <section className="mt-6">
+        <h2 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-black/60">POC capabilities</h2>
+        <ol className="flex flex-wrap gap-2 text-[13px]">
+          {capabilities.map((c) => (
+            <li key={c.n}><Link href={c.href} data-capability={c.n} className="inline-block border border-black/20 px-3 py-1 hover:border-black">{c.n}. {c.title}</Link></li>
+          ))}
+        </ol>
+      </section>
+    </div>
   );
 }
