@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx } from "./cx";
 
-export type ButtonVariant = "primary" | "secondary" | "light" | "dark" | "link";
+export type ButtonVariant = "primary" | "secondary" | "light" | "dark" | "square" | "link";
 export type ButtonSize = "sm" | "md" | "lg";
 
 type Common = {

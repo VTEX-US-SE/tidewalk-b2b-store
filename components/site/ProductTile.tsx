@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Badge, type BadgeTone } from "./Badge";
 import { PriceBlock } from "./PriceBlock";
 import { Swatches, type Swatch } from "./Swatches";
+import { WishlistButton, type WishlistButtonProps } from "./WishlistButton";
 import { cx } from "./cx";
 
 export type ProductTileProps = {
@@ -24,8 +25,10 @@ export type ProductTileProps = {
   badges?: { label: string; tone?: BadgeTone }[];
   /** Small gray line under the name, e.g. "Style 4000029 · 12 colors". */
   meta?: ReactNode;
-  /** Top-left slot over the image (wishlist button, checkbox). */
+  /** Top-left slot over the image. Overrides `wishlist`. */
   corner?: ReactNode;
+  /** Default corner: heart toggle posting `productId` to `action`, filled when `saved`. */
+  wishlist?: Omit<WishlistButtonProps, "className">;
   /** Slot under the price: case-quantity add control, stock note. */
   children?: ReactNode;
   className?: string;
@@ -51,6 +54,7 @@ export function ProductTile({
   badges,
   meta,
   corner,
+  wishlist,
   children,
   className,
 }: ProductTileProps) {
@@ -80,7 +84,7 @@ export function ProductTile({
           </span>
         ) : null}
       </Link>
-      {corner ? <div className="tw-tile__corner">{corner}</div> : null}
+      {corner || wishlist ? <div className="tw-tile__corner">{corner ?? <WishlistButton {...wishlist!} />}</div> : null}
       <div className="tw-tile__body">
         {swatches?.length ? <Swatches swatches={swatches} max={maxSwatches} moreHref={href} /> : null}
         <Link href={href} className="tw-tile__name">

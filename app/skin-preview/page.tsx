@@ -15,6 +15,7 @@ import {
   SectionTitle,
   SiteFooter,
   SiteHeader,
+  SizeSelector,
   Swatches,
   sampleCategories,
 } from "@/components/site";
@@ -124,6 +125,7 @@ export default function SkinPreview() {
               priceUnit="/ pair"
               badges={p.badge ? [p.badge] : undefined}
               meta="Case of 24 · sizes 5–10"
+              wishlist={{ action: noopAction, productId: p.name, saved: p.name.includes("Kids") }}
             >
               <Button size="sm" block>
                 Add case
@@ -159,6 +161,18 @@ export default function SkinPreview() {
           </Button>
           <Button size="sm">Small</Button>
           <Button disabled>Disabled</Button>
+        </div>
+        <div style={{ maxWidth: 410, display: "grid", gap: 24 }}>
+          <SizeSelector
+            name="size"
+            defaultValue="7"
+            aside={<a href="#">Size chart</a>}
+            note="Runs large: order one size down."
+            sizes={["5", "6", "7", "8", "9", "10", "11", "12"].map((v) => ({ value: v, label: `US ${v}`, available: v !== "11" }))}
+          />
+          <Button variant="square" block>
+            Add to bag
+          </Button>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <Badge>New</Badge>

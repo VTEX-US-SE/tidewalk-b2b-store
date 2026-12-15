@@ -57,6 +57,8 @@ B2B strip under the header. All presentational; the persona switcher and the sto
 | `redirectTo` | `string` | hidden field `redirectTo` |
 | `impersonating` | `{ customerName; stopAction }` | red "Acting for X · Stop" pill |
 
+One line from 1024px: profile, price list, sales rep and DC sit inline at 1600px and up, and in a "More ▾" dropdown below that (and on mobile). Keep `actions` short (two or three links).
+
 ```tsx
 <AccountBar organization={ctx.organization.name} unit={ctx.unit.name} priceList={ctx.priceList.name}
   personaGroups={demoPersonas()} currentPersonaId={s.user.id} switchAction={switchPersona}
@@ -88,7 +90,8 @@ Square image on light gray, CSS hover swap to `hoverImage`, badges bottom-left o
 | `price`, `msrp`, `currency`, `priceLabel`, `priceUnit` | | see PriceBlock |
 | `badges` | `{ label; tone?: BadgeTone }[]` | |
 | `meta` | `ReactNode` | gray line under the name ("Case of 24 · sizes 5–10") |
-| `corner` | `ReactNode` | top-left over the image |
+| `corner` | `ReactNode` | top-left over the image; overrides `wishlist` |
+| `wishlist` | `{ action; productId; saved? }` | default corner: heart toggle (see WishlistButton) |
 | `children` | `ReactNode` | case-quantity add control |
 
 ```tsx
@@ -137,7 +140,27 @@ Scroll-snap row with arrows (desktop) and dots. `label` (required), `perView={{ 
 
 ## Button
 
-`{ variant?: "primary" | "secondary" | "light" | "dark" | "link"; size?: "sm" | "md" | "lg"; block?; href? }` plus button attributes. Pill, 48px tall; `href` renders a `Link`.
+`{ variant?: "primary" | "secondary" | "light" | "dark" | "square" | "link"; size?: "sm" | "md" | "lg"; block?; href? }` plus button attributes. Pill, 48px tall; `href` renders a `Link`. `square` = the source PDP "ADD TO BAG": black, square corners, uppercase; add `block` for full width.
+
+```tsx
+<Button variant="square" block type="submit">Add to bag</Button>
+```
+
+## SizeSelector
+
+`{ name; sizes: { value; label?; available? }[]; defaultValue?; legend? ("Select size"); aside?; note?; required? }`. Square outlined boxes; checked = black fill, unavailable = gray with a diagonal strike. Radio inputs, so the value posts with the surrounding form and no client JS is needed.
+
+```tsx
+<form action={addToCart}>
+  <SizeSelector name="size" aside={<a href="#size-guide">Size chart</a>} note="Runs large: order one size down."
+    sizes={[5, 6, 7, 8, 9, 10, 11, 12].map((n) => ({ value: String(n), label: `US ${n}`, available: stock[n] > 0 }))} />
+  <Button variant="square" block type="submit">Add to bag</Button>
+</form>
+```
+
+## WishlistButton
+
+`{ action: (fd: FormData) => Promise<void>; productId; saved? }`. Heart toggle; posts `productId` and `saved` ("1" / "0", the state before the click). Filled red when saved.
 
 ## Badge
 
