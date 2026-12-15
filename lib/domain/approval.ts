@@ -46,3 +46,9 @@ export function effectiveDiscountPct(subtotal: number, total: number): number {
 function usd(cents: number) {
   return `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
+
+/** The step an order waits on (sequential workflow), or null when none is left. */
+export function pendingStep(approval: { approverRoles?: ApproverRole[]; approvedRoles?: ApproverRole[] } | undefined): ApproverRole | null {
+  const steps = approval?.approverRoles?.length ? approval.approverRoles : (["org-approver"] as ApproverRole[]);
+  return steps.find((r) => !approval?.approvedRoles?.includes(r)) ?? null;
+}

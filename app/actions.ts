@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { placeOrder, priceCart, quotaViolations, resolveSku } from "@/lib/commerce";
+import { approvalQueue, approverRoleOf, placeOrder, priceCart, quotaViolations, resolveSku } from "@/lib/commerce";
+import { pendingStep } from "@/lib/domain/approval";
 import { parseQuickOrder } from "@/lib/domain/quick-order";
 import type { CartLine } from "@/lib/domain/types";
 import { demo, nextId, resetDemo } from "@/lib/data/demo-store";
@@ -417,20 +418,22 @@ export async function acceptQuote(formData: FormData) {
 
 export async function decideOrder(formData: FormData) {
   const s = await requireSession();
-  if (!s.can.approve) redirect("/approvals?error=forbidden");
-  const order = demo().orders.find((o) => o.id === formData.get("orderId"));
-  if (!order || order.organizationId !== s.user.organizationId || order.status !== "pending-approval") {
-    redirect("/approvals?error=state");
-  }
+  const role = approverRoleOf(s);
+  const order = approvalQueue(s).find((o) => o.id === formData.get("orderId"));
+  if (!role || !order) redirect("/approvals?error=state");
   const approve = formData.get("decision") === "approve";
   const note = String(formData.get("note") ?? "").trim().slice(0, 500);
   const now = new Date().toISOString();
-  order.status = approve ? "approved" : "rejected";
-  order.approval = { ...(order.approval ?? { reason: "" }), decidedBy: s.user.id, decidedAt: now };
+  const approval = order.approval ?? { reason: "" };
+  approval.approvedRoles = approve ? [...(approval.approvedRoles ?? []), role] : approval.approvedRoles;
+  const next = approve ? pendingStep(approval) : null;
+  order.status = !approve ? "rejected" : next ? "pending-approval" : "approved";
+  order.approval = { ...approval, decidedBy: s.user.id, decidedAt: now };
+  const step = role === "sales-admin" ? "Tidewalk sales admin" : "organization approver";
   order.history.push({
     at: now,
     status: order.status,
-    note: `${approve ? "Approved" : "Rejected"} by ${s.user.name}${note ? `: ${note}` : ""}`,
+    note: `${approve ? "Approved" : "Rejected"} by ${s.user.name} (${step})${note ? `: ${note}` : ""}${next ? "; now waiting on Tidewalk sales admin" : ""}`,
     by: s.user.id,
   });
   revalidatePath("/", "layout");

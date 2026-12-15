@@ -184,7 +184,15 @@ export interface Order {
   paymentTerm: string;
   status: OrderStatus;
   distributionCenterId: string;
-  approval?: { reason: string; decidedBy?: string; decidedAt?: string; approverRoles?: ApproverRole[] };
+  approval?: {
+    reason: string;
+    decidedBy?: string;
+    decidedAt?: string;
+    /** Approval steps in order (sequential workflow); default ["org-approver"]. */
+    approverRoles?: ApproverRole[];
+    /** Steps already approved. */
+    approvedRoles?: ApproverRole[];
+  };
   tracking?: { carrier: string; number: string; url: string };
   invoice?: Invoice;
   history: OrderEvent[];

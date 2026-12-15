@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { decideOrder } from "@/app/actions";
 import { Alert, Card, OrderStatusBadge, PageHeader, btn, input } from "@/components/ui";
+import { approvalQueue, approverRoleOf } from "@/lib/commerce";
 import { demo } from "@/lib/data/demo-store";
 import { formatDateTime, formatUsd } from "@/lib/format";
 import { world } from "@/lib/mock/world";
@@ -18,21 +19,24 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
     return (
       <>
         <PageHeader capability="Capability 7 · Approval workflow" title="Approvals" />
-        <Alert tone="blue">Your role has no approval permission (storefront resource ApproveOrders). Sign in as a manager such as Marcus Reed or Priya Shah.</Alert>
+        <Alert tone="blue">Your role has no approval permission (storefront resource ApproveOrders). Sign in as an organization approver or manager (e.g. Jordan Reyes, Riley Chen) or as Tidewalk&apos;s sales admin (Pat Quinn).</Alert>
       </>
     );
   }
-  const orgOrders = demo().orders.filter((o) => o.organizationId === s.user.organizationId);
-  const queue = orgOrders.filter((o) => o.status === "pending-approval");
-  const decided = orgOrders.filter((o) => o.approval?.decidedBy).slice(0, 8);
-  const units = world().orgUnits.filter((u) => u.organizationId === s.user.organizationId);
+  const role = approverRoleOf(s);
+  const queue = approvalQueue(s);
+  const scope = demo().orders.filter((o) => role === "sales-admin" || o.organizationId === s.user.organizationId);
+  const decided = scope.filter((o) => o.approval?.decidedBy).slice(0, 8);
+  const units = world().orgUnits.filter((u) => role === "sales-admin" || u.organizationId === s.user.organizationId);
 
   return (
     <>
       <PageHeader
         capability="Capability 7 · Approval workflow"
         title="Approval queue"
-        subtitle="Orders above a unit's amount limit or discount limit wait here. Mirrors a VTEX buying policy with a sequential workflow rule (effectType 2)."
+        subtitle={role === "sales-admin"
+          ? "Tidewalk sales admin step: orders whose negotiated discount is over the organization's limit, across every account."
+          : "Organization approver step: your organization's orders over the order limit. Mirrors a VTEX buying policy with a sequential workflow (effectType 2)."}
       />
       {str(sp.error) ? <Alert tone="red">That order can&apos;t be decided by you or is no longer pending.</Alert> : null}
 
@@ -47,6 +51,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
                 <p><span className="text-slate-500">Total</span><br /><strong>{formatUsd(o.total)}</strong> ({o.lines.reduce((n, l) => n + l.quantity, 0)} units)</p>
               </div>
               <p className="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900">Why: {o.approval?.reason}</p>
+              <p className="mt-1 text-xs text-slate-500">Steps: {(o.approval?.approverRoles ?? ["org-approver"]).map((r) => `${r === "sales-admin" ? "Tidewalk sales admin" : "Organization approver"}${o.approval?.approvedRoles?.includes(r) ? " (approved)" : ""}`).join(" → ")}</p>
               <form action={decideOrder} className="mt-3 flex flex-wrap items-center gap-2">
                 <input type="hidden" name="orderId" value={o.id} />
                 <label className="sr-only" htmlFor={`n-${o.id}`}>Comment</label>
@@ -65,7 +70,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
                 {units.map((u) => <tr key={u.id}><td>{u.name}</td><td className="num">{formatUsd(u.approvalLimit)}</td><td className="num">{u.discountLimitPct}%</td></tr>)}
               </tbody>
             </table>
-            <p className="mt-2 text-xs text-slate-500">Orders above either limit need manual approval.</p>
+            <p className="mt-2 text-xs text-slate-500">Over the amount limit: the organization&apos;s approver. Over the discount limit: Tidewalk&apos;s sales admin. Both: approver first, then sales admin.</p>
           </Card>
           <Card title="Recently decided">
             {decided.length === 0 ? <p className="text-sm text-slate-600">None yet.</p> : (

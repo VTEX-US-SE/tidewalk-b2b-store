@@ -1,9 +1,9 @@
 import "server-only";
-import { effectiveDiscountPct, evaluateApproval } from "./domain/approval";
+import { effectiveDiscountPct, evaluateApproval, pendingStep } from "./domain/approval";
 import { routeToDc } from "./domain/distribution";
 import { priceLines, totals } from "./domain/pricing";
 import { checkQuota, quotaStatus } from "./domain/quota";
-import type { CartLine, Order, OrgUnit, PricedLine, Product, User } from "./domain/types";
+import type { ApproverRole, CartLine, Order, OrgUnit, PricedLine, Product, User } from "./domain/types";
 import { getData } from "./data";
 import { demo, nextId } from "./data/demo-store";
 import { mockProductBySku } from "./data/mock-adapter";
@@ -142,7 +142,7 @@ export async function placeOrder(
     paymentTerm: input.paymentTerm,
     status: pending ? "pending-approval" : "approved",
     distributionCenterId: route?.dc.id ?? "",
-    approval: pending ? { reason: decision.reasons.join("; ") } : undefined,
+    approval: pending ? { reason: decision.reasons.join("; "), approverRoles: decision.approverRoles } : undefined,
     history: [
       {
         at: now,
@@ -193,4 +193,23 @@ export function openBalance(orgId: string): number {
     .filter((o) => o.organizationId === orgId && o.status !== "rejected")
     .filter((o) => !(o.status === "delivered" && new Date(o.createdAt).getTime() < cutoff))
     .reduce((n, o) => n + o.total, 0);
+}
+
+/** The approver step this session works: an org approver for its own organization, the sales admin for every account. */
+export function approverRoleOf(session: Session): ApproverRole | null {
+  if (session.user.roles.includes("ops")) return "sales-admin";
+  if (session.user.roles.includes("approver")) return "org-approver";
+  return null;
+}
+
+/** Pending orders waiting on this session's step. */
+export function approvalQueue(session: Session): Order[] {
+  const role = approverRoleOf(session);
+  if (!role) return [];
+  return demo().orders.filter(
+    (o) =>
+      o.status === "pending-approval" &&
+      pendingStep(o.approval) === role &&
+      (role === "sales-admin" || o.organizationId === session.user.organizationId),
+  );
 }

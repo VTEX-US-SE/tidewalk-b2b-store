@@ -127,7 +127,7 @@ export async function getSession(): Promise<Session | null> {
     context,
     can: {
       buy: Boolean(context) && (user.roles.includes("buyer") || isRep),
-      approve: user.roles.includes("approver"),
+      approve: user.roles.includes("approver") || user.roles.includes("ops"),
       manageOrg: user.roles.includes("org-admin"),
       sell: isRep,
       seeAllOrders: isRep || user.roles.includes("ops"),
