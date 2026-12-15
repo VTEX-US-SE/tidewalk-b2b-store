@@ -99,7 +99,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
             {ctx.organization.profile} catalog · {ctx.priceList.name} prices · stock at {delivery.homeDc.city}, {delivery.homeDc.state}
           </p>
         </div>
-        <form className="flex items-center gap-3 text-[13px]" aria-label="Sort and view">
+        <form className="flex flex-wrap items-center gap-2 text-[13px] md:gap-3" aria-label="Sort and view">
           {Object.entries(f).filter(([k, v]) => v && k !== "sort").map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           {view === "list" ? <input type="hidden" name="view" value="list" /> : null}
           <label htmlFor="sort" style={{ color: "var(--tw-muted)" }}>Sort</label>
@@ -108,8 +108,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
           </select>
           <button className="tw-btn tw-btn--secondary tw-btn--sm">Apply</button>
           <span className="flex overflow-hidden rounded-[24px] border border-[var(--tw-ink)]" role="group" aria-label="View">
-            <Link href={href({ view: "" })} aria-current={view === "grid" ? "page" : undefined} className={`px-3 py-1 ${view === "grid" ? "bg-[var(--tw-ink)] text-white" : ""}`}>Grid</Link>
-            <Link href={href({ view: "list" })} aria-current={view === "list" ? "page" : undefined} className={`px-3 py-1 ${view === "list" ? "bg-[var(--tw-ink)] text-white" : ""}`}>List</Link>
+            <Link href={href({ view: "" })} aria-current={view === "grid" ? "page" : undefined} className={`px-3 py-1 ${view === "grid" ? "bg-[var(--tw-ink)]" : ""}`} style={view === "grid" ? { color: "#fff" } : undefined}>Grid</Link>
+            <Link href={href({ view: "list" })} aria-current={view === "list" ? "page" : undefined} className={`px-3 py-1 ${view === "list" ? "bg-[var(--tw-ink)]" : ""}`} style={view === "list" ? { color: "#fff" } : undefined}>List</Link>
           </span>
         </form>
       </header>
