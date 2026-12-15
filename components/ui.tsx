@@ -19,9 +19,9 @@ export function PageHeader({ title, subtitle, actions, capability }: {
   );
 }
 
-export function Card({ title, children, className = "", actions }: { title?: ReactNode; children: ReactNode; className?: string; actions?: ReactNode }) {
+export function Card({ title, children, className = "", actions, id }: { title?: ReactNode; children: ReactNode; className?: string; actions?: ReactNode; id?: string }) {
   return (
-    <section className={`rounded-lg border border-slate-200 bg-white ${className}`}>
+    <section id={id} className={`scroll-mt-4 rounded-lg border border-slate-200 bg-white ${className}`}>
       {title ? (
         <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5">
           <h2 className="text-sm font-semibold">{title}</h2>

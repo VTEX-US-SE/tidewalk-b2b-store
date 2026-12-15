@@ -37,7 +37,7 @@ export default async function OrganizationPage() {
         subtitle={<>Buyer organization with {units.length} organization units. Account rep: {rep?.name}.</>}
       />
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card title="Contract" className="lg:col-span-1">
+        <Card id="contract" title="Contract" className="lg:col-span-1">
           <dl className="grid grid-cols-[8rem_1fr] gap-y-1.5 text-sm">
             <dt className="text-slate-500">Contract</dt><dd>{contract.name}</dd>
             <dt className="text-slate-500">Price list</dt><dd>{priceList.name}</dd>
@@ -51,7 +51,7 @@ export default async function OrganizationPage() {
           </p>
         </Card>
 
-        <Card title="Organization units and cost centers" className="lg:col-span-2">
+        <Card id="units" title="Organization units and cost centers" className="lg:col-span-2">
           <div className="overflow-x-auto">
             <table className="dense w-full text-sm">
               <thead>
@@ -76,7 +76,7 @@ export default async function OrganizationPage() {
           </div>
         </Card>
 
-        <Card title="Members and roles" className="lg:col-span-3">
+        <Card id="members" title="Members and roles" className="lg:col-span-3">
           <div className="overflow-x-auto">
             <table className="dense w-full text-sm">
               <thead><tr><th>Name</th><th>Email</th><th>Title</th><th>Unit</th><th>Storefront roles (VTEX role ID)</th></tr></thead>
