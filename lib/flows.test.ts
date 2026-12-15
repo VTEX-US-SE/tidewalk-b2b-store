@@ -50,6 +50,21 @@ describe("demo world from b2b-seed.json", () => {
   });
 });
 
+describe("seed samples", () => {
+  it("the sample quote and saved cart price for their owners' contracts", async () => {
+    const w = world();
+    for (const q of w.quotes) {
+      const ctx = session(q.createdBy).context!;
+      expect((await priceCart(ctx, q.lines)).lines.length).toBe(q.lines.length);
+    }
+    for (const c of w.savedCarts) {
+      const ctx = session(c.ownerId).context!;
+      expect(c.lines.length).toBeGreaterThan(0);
+      expect((await priceCart(ctx, c.lines)).lines.length).toBe(c.lines.length);
+    }
+  });
+});
+
 describe("order flows", () => {
   it("auto-approves a small order and shows it to the buyer and the rep (capabilities 3, 9)", async () => {
     const casey = session("u-freshway-casey");

@@ -139,27 +139,36 @@ function fromSeed(seed: B2bSeed, products: Product[]): World {
     });
   });
 
-  // Seed lines name dump SKU RefIds; without the dump, they fall back to the first products' SKUs.
-  const fallbackSkus = products.flatMap((p) => p.skus.map((k) => ({ productId: p.id, skuId: k.id })));
-  const lineFromRef = (skuRefId: string, quantity: number, index: number): CartLine | null => {
+  // Seed lines name dump SKU RefIds. A line the organization's contract can't buy (e.g. swimwear
+  // for a supermarket, or no dump at all) is swapped for an in-stock SKU of a core style it can buy,
+  // so the sample quote and saved cart always price and order.
+  const canBuy = (orgId: string, p: Product) => {
+    const c = contracts.find((x) => x.organizationId === orgId);
+    return Boolean(c && p.prices[c.priceListId] && p.collections.some((k) => c.collections.includes(k)));
+  };
+  const substitutes = (orgId: string) =>
+    products
+      .filter((p) => !p.isNew && canBuy(orgId, p))
+      .flatMap((p) => p.skus.filter((k) => k.stock.east + k.stock.west > 0).slice(0, 4).map((k) => ({ productId: p.id, skuId: k.id })));
+  const lineFromRef = (orgId: string, skuRefId: string, quantity: number, index: number): CartLine | null => {
     const hit = productBySkuRef(skuRefId);
-    if (hit) return { productId: hit.product.id, skuId: hit.sku.id, quantity };
-    const alt = fallbackSkus[index];
+    if (hit && canBuy(orgId, hit.product)) return { productId: hit.product.id, skuId: hit.sku.id, quantity };
+    const alt = substitutes(orgId)[index];
     return alt ? { ...alt, quantity } : null;
   };
 
   const quotes: Quote[] = seed.quotes.map((q) => ({
     id: q.id.toUpperCase(),
-    name: "Summer swim wall",
+    name: "Summer floor set",
     organizationId: q.organizationId,
     orgUnitId: unitOfCostCenter.get(q.costCenterId) ?? "",
     createdBy: q.createdBy,
     createdAt: iso(3),
     status: q.status === "pending-seller" ? "submitted" : "draft",
-    lines: q.items.flatMap((i, n) => lineFromRef(i.skuRefId, i.quantity, n) ?? []),
+    lines: q.items.flatMap((i, n) => lineFromRef(q.organizationId, i.skuRefId, i.quantity, n) ?? []),
     requestedDiscountPct: q.requestedDiscountPercent,
     discountPct: 0,
-    notes: [{ at: iso(3), by: q.createdBy, text: `Planning a swim wall for May. Can you do ${q.requestedDiscountPercent}% on this assortment?` }],
+    notes: [{ at: iso(3), by: q.createdBy, text: `Planning a summer floor set for May. Can you do ${q.requestedDiscountPercent}% on this assortment?` }],
   }));
 
   const savedCarts: SavedCart[] = seed.savedCarts.map((c) => ({
@@ -167,7 +176,7 @@ function fromSeed(seed: B2bSeed, products: Product[]): World {
     name: c.name,
     ownerId: c.ownerId,
     createdAt: iso(10),
-    lines: c.items.flatMap((i, n) => lineFromRef(i.skuRefId, i.quantity, n + 20) ?? []),
+    lines: c.items.flatMap((i, n) => lineFromRef(c.organizationId, i.skuRefId, i.quantity, n + 8) ?? []),
   }));
 
   // Sample order history per organization, priced with the organization's own price table.
