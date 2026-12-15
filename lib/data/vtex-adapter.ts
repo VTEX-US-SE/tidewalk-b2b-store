@@ -59,7 +59,7 @@ export function createVtexAdapter(cfg: VtexConfig): DataPort {
         return { products: res.products.map((p) => mapIsProduct(p, q)), source: "vtex" };
       } catch (e) {
         const fallback = await mockAdapter.searchProducts(q);
-        return { ...fallback, error: message(e) };
+        return { ...fallback, error: `VTEX call failed, showing mock: ${message(e)}` };
       }
     },
     async getProduct(id, q) {
@@ -83,7 +83,7 @@ export function createVtexAdapter(cfg: VtexConfig): DataPort {
         return { product, source: "vtex" };
       } catch (e) {
         const fallback = await mockAdapter.getProduct(id, q);
-        return { ...fallback, error: message(e) };
+        return { ...fallback, error: `VTEX call failed, showing mock: ${message(e)}` };
       }
     },
     async listPlatformOrders() {
@@ -108,7 +108,7 @@ export function createVtexAdapter(cfg: VtexConfig): DataPort {
         }));
         return { orders, source: "vtex" };
       } catch (e) {
-        return { orders: [], source: "mock", error: message(e) };
+        return { orders: [], source: "mock", error: `VTEX call failed, showing mock: ${message(e)}` };
       }
     },
     async listPlatformOrgUnits() {
@@ -118,7 +118,7 @@ export function createVtexAdapter(cfg: VtexConfig): DataPort {
         const units = [...roots, ...(children ?? [])].map((u) => ({ id: u.id, name: u.name, parentId: u.parentId ?? null }));
         return { units, source: "vtex" };
       } catch (e) {
-        return { units: null, source: "mock", error: message(e) };
+        return { units: null, source: "mock", error: `VTEX call failed, showing mock: ${message(e)}` };
       }
     },
   };

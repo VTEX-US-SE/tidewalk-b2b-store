@@ -140,11 +140,12 @@ export function Alert({ tone = "amber", children }: { tone?: "amber" | "red" | "
   );
 }
 
-export function SourceNote({ source, error }: { source: "mock" | "vtex"; error?: string }) {
+export function SourceNote({ source, error }: { source: "mock" | "vtex-public" | "vtex"; error?: string }) {
+  const label = source === "vtex" ? "VTEX APIs" : source === "vtex-public" ? "VTEX Intelligent Search + local B2B data" : "local mock";
   return (
     <p className="mt-2 text-xs text-slate-500">
-      Data source: <strong>{source === "vtex" ? "VTEX APIs" : "local mock"}</strong>
-      {error ? <> (VTEX call failed, showing mock: {error})</> : null}
+      Data source: <strong>{label}</strong>
+      {error ? <> ({error})</> : null}
     </p>
   );
 }
