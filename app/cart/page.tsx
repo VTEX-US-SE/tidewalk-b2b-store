@@ -34,7 +34,7 @@ export default async function CartPage({ searchParams }: { searchParams: SearchP
   });
 
   return (
-    <>
+    <div data-capability="03">
       <PageHeader
         capability="Capabilities 3, 7 and 10 · Cart, approval preview and fulfillment"
         title="Cart"
@@ -163,6 +163,6 @@ export default async function CartPage({ searchParams }: { searchParams: SearchP
           </aside>
         </div>
       )}
-    </>
+    </div>
   );
 }

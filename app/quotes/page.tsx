@@ -16,7 +16,7 @@ export default async function QuotesPage() {
   const rows = await Promise.all(quotes.map(async (q) => ({ q, priced: await buyerContextForQuote(q) })));
 
   return (
-    <>
+    <div data-capability="05">
       <PageHeader
         capability="Capabilities 5 and 6 · Quotes and assisted selling"
         title="Quotes"
@@ -48,6 +48,6 @@ export default async function QuotesPage() {
           </table>
         </div>
       )}
-    </>
+    </div>
   );
 }

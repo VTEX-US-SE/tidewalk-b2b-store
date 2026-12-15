@@ -17,10 +17,10 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
   const sp = await searchParams;
   if (!s.can.approve) {
     return (
-      <>
+      <div data-capability="07">
         <PageHeader capability="Capability 7 · Approval workflow" title="Approvals" />
         <Alert tone="blue">Your role has no approval permission (storefront resource ApproveOrders). Sign in as an organization approver or manager (e.g. Jordan Reyes, Riley Chen) or as Tidewalk&apos;s sales admin (Pat Quinn).</Alert>
-      </>
+      </div>
     );
   }
   const role = approverRoleOf(s);
@@ -30,7 +30,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
   const units = world().orgUnits.filter((u) => role === "sales-admin" || u.organizationId === s.user.organizationId);
 
   return (
-    <>
+    <div data-capability="07">
       <PageHeader
         capability="Capability 7 · Approval workflow"
         title="Approval queue"
@@ -81,6 +81,6 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
           </Card>
         </aside>
       </div>
-    </>
+    </div>
   );
 }

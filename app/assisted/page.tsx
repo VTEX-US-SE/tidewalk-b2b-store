@@ -18,11 +18,11 @@ export default async function AssistedPage({ searchParams }: { searchParams: Sea
   const sp = await searchParams;
   if (!s.can.sell) {
     return (
-      <>
+      <div data-capability="06">
         <PageHeader capability="Capability 6 · Assisted selling" title="Assisted selling" />
         <Alert tone="blue">Only Tidewalk sales reps can act on behalf of buyers. Sign in as a rep such as Alex Rivera (Northeast) or Dana Ortiz (Pacific) from the demo user list.</Alert>
         <Link href="/login" className={btn.primary}>Switch demo user</Link>
-      </>
+      </div>
     );
   }
   const accounts = world().organizations.filter((o) => s.user.accountIds?.includes(o.id));
@@ -30,7 +30,7 @@ export default async function AssistedPage({ searchParams }: { searchParams: Sea
   const quotes = visibleQuotes(s).filter((q) => q.status === "submitted");
 
   return (
-    <>
+    <div data-capability="06">
       <PageHeader
         capability="Capability 6 · Assisted selling"
         title={`${s.user.name}'s accounts`}
@@ -89,6 +89,6 @@ export default async function AssistedPage({ searchParams }: { searchParams: Sea
         </table>
         <Link href="/quotas" className={`${btn.link} mt-2 inline-block text-sm`}>Quota details</Link>
       </Card>
-    </>
+    </div>
   );
 }

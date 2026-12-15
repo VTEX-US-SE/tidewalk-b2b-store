@@ -19,7 +19,7 @@ export default async function QuickOrderPage() {
   const past = visibleOrders(s).filter((o) => o.organizationId === s.context!.organization.id).slice(0, 6);
 
   return (
-    <>
+    <div data-capability="04">
       <PageHeader
         capability="Capability 4 · Bulk and repeat orders"
         title="Quick order"
@@ -53,6 +53,6 @@ export default async function QuickOrderPage() {
           )}
         </Card>
       </div>
-    </>
+    </div>
   );
 }

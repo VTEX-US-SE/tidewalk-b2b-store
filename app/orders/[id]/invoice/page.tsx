@@ -17,7 +17,7 @@ export default async function InvoicePage({ params }: { params: IdParams }) {
   const unit = world().orgUnits.find((u) => u.id === o.orgUnitId);
   const org = world().organizations.find((x) => x.id === o.organizationId);
   return (
-    <article className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-8 text-sm">
+    <article data-capability="09" className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-8 text-sm">
       <header className="flex justify-between">
         <div>
           <p className="text-xl font-bold">Tidewalk Footwear</p>

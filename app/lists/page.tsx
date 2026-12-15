@@ -26,7 +26,7 @@ export default async function ListsPage({ searchParams }: { searchParams: Search
   const favorites = res.products.filter((p) => favIds.includes(p.id));
 
   return (
-    <>
+    <div data-capability="03">
       <PageHeader capability="Capability 3 · Find and buy" title="Saved carts and favorites" />
       {str(sp.saved) ? <Alert tone="green">Cart saved. It was emptied so you can start a new one.</Alert> : null}
       <div className="grid gap-4 xl:grid-cols-2">
@@ -72,6 +72,6 @@ export default async function ListsPage({ searchParams }: { searchParams: Search
           )}
         </Card>
       </div>
-    </>
+    </div>
   );
 }

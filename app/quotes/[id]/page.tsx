@@ -29,7 +29,7 @@ export default async function QuotePage({ params, searchParams }: { params: IdPa
   const open = !["ordered", "declined"].includes(q.status);
 
   return (
-    <>
+    <div data-capability="05">
       <nav aria-label="Breadcrumb" className="mb-2 text-sm text-slate-500"><Link href="/quotes" className="hover:underline">Quotes</Link> / {q.id}</nav>
       <PageHeader
         capability="Capability 5 · Quotes"
@@ -162,6 +162,6 @@ export default async function QuotePage({ params, searchParams }: { params: IdPa
           ) : null}
         </aside>
       </div>
-    </>
+    </div>
   );
 }

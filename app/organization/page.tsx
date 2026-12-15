@@ -30,7 +30,7 @@ export default async function OrganizationPage() {
   const live = await getData().listPlatformOrgUnits();
 
   return (
-    <>
+    <div data-capability="01">
       <PageHeader
         capability="Capability 1 · Onboard the organization"
         title={org.name}
@@ -110,6 +110,6 @@ export default async function OrganizationPage() {
           </Card>
         ) : null}
       </div>
-    </>
+    </div>
   );
 }

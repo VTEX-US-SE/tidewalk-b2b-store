@@ -18,7 +18,7 @@ export default async function DistributionPage({ searchParams }: { searchParams:
   const current = s.context ? dcForUnit(s.context.unit) : null;
 
   return (
-    <>
+    <div data-capability="10">
       <PageHeader
         capability="Capability 10 · Two distribution centers"
         title="Distribution centers"
@@ -75,6 +75,6 @@ export default async function DistributionPage({ searchParams }: { searchParams:
           In VTEX: two warehouses and docks with shipping policies by ZIP range; the checkout simulation picks the DC per item (logisticsInfo).
         </p>
       </Card>
-    </>
+    </div>
   );
 }

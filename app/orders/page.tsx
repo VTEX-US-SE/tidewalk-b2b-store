@@ -25,7 +25,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
   const platform = internal ? await getData().listPlatformOrders() : null;
 
   return (
-    <>
+    <div data-capability="09">
       <PageHeader
         capability="Capabilities 4 and 9 · Reorder and order tracking"
         title={internal ? "Orders (internal view)" : "Orders"}
@@ -101,6 +101,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
           <SourceNote source={platform.source} error={platform.error} />
         </Card>
       ) : null}
-    </>
+    </div>
   );
 }

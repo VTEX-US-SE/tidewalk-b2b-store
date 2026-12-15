@@ -33,7 +33,7 @@ export default async function OrderPage({ params, searchParams }: { params: IdPa
   const costCenter = unit?.costCenters.find((c) => c.id === o.costCenterId);
 
   return (
-    <>
+    <div data-capability="09">
       <nav aria-label="Breadcrumb" className="mb-2 text-sm text-slate-500"><Link href="/orders" className="hover:underline">Orders</Link> / {o.id}</nav>
       <PageHeader
         capability="Capability 9 · Order tracking"
@@ -125,6 +125,6 @@ export default async function OrderPage({ params, searchParams }: { params: IdPa
           ) : null}
         </aside>
       </div>
-    </>
+    </div>
   );
 }
