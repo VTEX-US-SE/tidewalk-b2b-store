@@ -1,5 +1,4 @@
 import { addCases, toggleWishlist } from "@/app/actions";
-import { HeartIcon } from "@/components/site/icons";
 import { ProductTile } from "@/components/site/ProductTile";
 import type { BadgeTone } from "@/components/site/Badge";
 import type { Product } from "@/lib/domain/types";
@@ -59,16 +58,7 @@ export function B2bProductTile({
             {next ? <> · <span style={{ color: "var(--tw-success)" }}>{formatUsd(next.unitPrice)} at {next.minQuantity}+</span></> : null}
           </>
         }
-        corner={
-          <form action={toggleWishlist}>
-            <input type="hidden" name="productId" value={p.id} />
-            <input type="hidden" name="back" value={back} />
-            <button aria-pressed={favorite} aria-label={favorite ? `Remove ${p.name} from favorites` : `Add ${p.name} to favorites`}
-              className="grid h-8 w-8 place-items-center" style={{ color: favorite ? "var(--tw-red)" : "inherit" }}>
-              <HeartIcon aria-hidden="true" fill={favorite ? "currentColor" : "none"} />
-            </button>
-          </form>
-        }
+        wishlist={{ action: toggleWishlist, productId: p.id, saved: favorite }}
       >
         {p.isNew && quota ? (
           <p data-capability="08" className="text-[12px]" style={{ color: quota.remaining > 0 ? "var(--tw-ink)" : "var(--tw-red-dark)" }}
