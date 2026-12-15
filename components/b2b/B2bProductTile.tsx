@@ -39,6 +39,7 @@ export function B2bProductTile({
   if (p.isNew) badges.push({ label: "New", tone: "new" });
   if (p.reviewCount >= 50 && p.rating >= 4.5) badges.push({ label: "Bestseller", tone: "info" });
   if (homeStock === 0) badges.push({ label: "Out of stock", tone: "neutral" });
+  const net = netOf(p, priceListId);
 
   return (
     <div data-capability="02" className="h-full">
@@ -48,14 +49,15 @@ export function B2bProductTile({
         image={images[0] ? { src: images[0], alt: p.name } : undefined}
         hoverImage={images[1] ? { src: images[1], alt: "" } : undefined}
         swatches={p.colors.map((c) => ({ name: c, hex: swatchOf(c).startsWith("#") ? swatchOf(c) : undefined }))}
-        price={netOf(p, priceListId) / 100}
-        msrp={p.msrp ? p.msrp / 100 : undefined}
+        price={net ? net / 100 : undefined}
+        msrp={net && p.msrp ? p.msrp / 100 : undefined}
         priceUnit="/ pair"
         badges={badges}
         meta={
           <>
-            Case of {p.casePack}
+            {p.casePack ? `Case of ${p.casePack}` : null}
             {next ? <> · <span style={{ color: "var(--tw-success)" }}>{formatUsd(next.unitPrice)} at {next.minQuantity}+</span></> : null}
+            {!net ? <> · <span>Sign in for your price</span></> : null}
           </>
         }
         wishlist={{ action: toggleWishlist, productId: p.id, saved: favorite }}

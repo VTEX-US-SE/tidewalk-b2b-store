@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { addSizeRun, addSizeRunToList, addSizeRunToQuote, toggleWishlist } from "@/app/actions";
 import { B2bProductTile } from "@/components/b2b/B2bProductTile";
 import { PdpBuyBox } from "@/components/b2b/PdpBuyBox";
 import { ProductGallery } from "@/components/b2b/ProductGallery";
-import { galleryOf, netOf, stockAt, swatchOf, tiersOf } from "@/components/b2b/product-view";
+import { galleryOf, netOf, swatchOf, tiersOf } from "@/components/b2b/product-view";
 import { catalogHref } from "@/components/b2b/site-nav";
 import { SizeMatrix } from "@/components/SizeMatrix";
 import { Accordion } from "@/components/site/Accordion";
@@ -14,20 +14,18 @@ import { SectionTitle } from "@/components/site/SectionTitle";
 import { Swatches } from "@/components/site/Swatches";
 import { WishlistButton } from "@/components/site/WishlistButton";
 import { Alert, SourceNote, Stars } from "@/components/ui";
-import { catalogQuery, deliveryView, quotaFor, repForOrganization } from "@/lib/commerce";
+import { quotaMap, stockView, tierView, viewer } from "@/components/b2b/b2b-view";
+import { ConnectNote } from "@/components/b2b/ConnectState";
+import { catalogQuery } from "@/lib/commerce";
 import { getData } from "@/lib/data";
-import { demo } from "@/lib/data/demo-store";
 import { tierSavingsPct } from "@/lib/domain/pricing";
 import { formatDate, formatUsd } from "@/lib/format";
-import { world } from "@/lib/mock/world";
 import { str, type IdParams, type SearchParams } from "@/lib/params";
-import { getSession } from "@/lib/session";
 
 export default async function ProductPage({ params, searchParams }: { params: IdParams; searchParams: SearchParams }) {
-  const s = await getSession();
-  if (!s) redirect("/login");
-  if (!s.context) redirect("/assisted");
-  const ctx = s.context;
+  const v = await viewer();
+  const s = v.session;
+  const ctx = s?.context ?? null;
   const { id } = await params;
   const sp = await searchParams;
   const data = getData();
@@ -35,22 +33,26 @@ export default async function ProductPage({ params, searchParams }: { params: Id
   const p = res.product;
   if (!p) notFound();
 
-  const pl = ctx.priceList.id;
-  const tiers = tiersOf(p, pl);
-  const delivery = deliveryView(ctx.unit);
-  const rep = repForOrganization(ctx.organization.id);
-  const quota = p.isNew && rep ? quotaFor(rep.id, p.id) : null;
-  const owner = s.buyer?.id ?? s.user.id;
-  const inCart = (demo().carts.get(owner) ?? []).filter((l) => l.productId === p.id).reduce((n, l) => n + l.quantity, 0);
-  const fav = demo().wishlists.get(owner)?.has(p.id) ?? false;
+  const pl = catalogQuery(ctx).priceListId;
   const color = p.colors.includes(str(sp.color)) ? str(sp.color) : (p.colors[0] ?? "");
   const colorSkus = p.skus.filter((k) => !color || k.color === color);
+  const [bffTiers, stock, quotas, cart] = await Promise.all([
+    tierView(v, colorSkus[0]?.id ?? ""),
+    stockView(v, colorSkus.map((k) => k.id)),
+    s && v.bff ? v.bff.listQuotas().catch(() => null) : Promise.resolve(null),
+    s && v.bff ? v.bff.getCart().catch(() => null) : Promise.resolve(null),
+  ]);
+  // Signed in: the buyer's net and tiers from the BFF. Signed out: the store's list price only.
+  const tiers = bffTiers ? bffTiers.map((t) => ({ minQuantity: t.minQuantity, unitPrice: t.unitPriceCents })) : tiersOf(p, pl).slice(0, 1);
+  const quota = p.isNew ? (quotaMap(quotas)?.get(p.id) ?? null) : null;
+  const inCart = cart ? cart.items.filter((l) => l.productId === p.id || p.skus.some((k) => k.id === l.skuId)).reduce((n, l) => n + l.quantity, 0) : 0;
   const images = galleryOf(p, color);
   const here = `/products/${encodeURIComponent(p.id)}`;
-  const net = netOf(p, pl);
-  const other = delivery.home === "east" ? "west" : "east";
+  const net = tiers[0]?.unitPrice ?? netOf(p, pl);
+  const dcName = (wh: string) => stock?.dcs.find((d) => d.id === wh || wh.toLowerCase().includes(d.serves.toLowerCase()))?.name ?? wh;
+  const warehouses = stock ? [...new Set(colorSkus.flatMap((k) => Object.keys(stock.bySku.get(k.id) ?? {})))] : [];
 
-  const related = (await data.searchProducts(catalogQuery(ctx, { category: p.category }))).products
+  const related = (await data.searchProducts(catalogQuery(ctx, { category: p.category })).catch(() => ({ products: [] as typeof p[] }))).products
     .filter((x) => x.id !== p.id)
     .slice(0, 10);
 
@@ -92,15 +94,20 @@ export default async function ProductPage({ params, searchParams }: { params: Id
               <h1 className="text-[24px] font-bold leading-tight md:text-[28px]">{p.name}</h1>
               <div className="mt-1"><Stars rating={p.rating} count={p.reviewCount} /></div>
             </div>
-            <WishlistButton action={toggleWishlist} productId={p.id} saved={fav} />
+            {s ? <WishlistButton action={toggleWishlist} productId={p.id} /> : null}
           </div>
 
           <div>
-            <PriceBlock net={net / 100} msrp={p.msrp ? p.msrp / 100 : undefined} unit="/ pair" label={`Your ${ctx.priceList.name} price`} showSavings size="lg" />
-            <p className="mt-1 text-[12px]" style={{ color: "var(--tw-muted)" }}>Net price before volume tiers. Case of {p.casePack}.</p>
+            {net ? (
+              <PriceBlock net={net / 100} msrp={bffTiers && p.msrp ? p.msrp / 100 : undefined} unit="/ pair"
+                label={bffTiers ? `Your ${ctx?.priceList.name || "contract"} price` : "List price"} showSavings={Boolean(bffTiers)} size="lg" />
+            ) : null}
+            <p className="mt-1 text-[12px]" style={{ color: "var(--tw-muted)" }}>
+              {bffTiers ? `Net price before volume tiers. Case of ${p.casePack}.` : `Sign in for your contract price and volume tiers. Case of ${p.casePack}.`}
+            </p>
           </div>
 
-          {tiers.length > 1 ? (
+          {!bffTiers ? <div data-capability="03"><ConnectNote state={v.state} what="your volume pricing" /></div> : tiers.length > 1 ? (
             <table className="w-full border-collapse text-[13px]" data-capability="03">
               <caption className="mb-1 text-left text-[13px] font-bold">Volume pricing (all colors and sizes of this style count)</caption>
               <thead>
@@ -139,7 +146,7 @@ export default async function ProductPage({ params, searchParams }: { params: Id
             key={color}
             productId={p.id}
             casePack={p.casePack}
-            canBuy={s.can.buy}
+            canBuy={Boolean(s?.can.buy)}
             quotaRemaining={quota ? quota.remaining : null}
             sizeChartHref="#size-guide"
             sizes={colorSkus.map((k) => ({ value: k.id, label: k.size.replace(/^US /, ""), available: k.stock.east + k.stock.west > 0 }))}
@@ -148,37 +155,35 @@ export default async function ProductPage({ params, searchParams }: { params: Id
 
           <section aria-labelledby="stock-title" data-capability="10" className="border-t border-[var(--tw-gray-300)] pt-4">
             <h2 id="stock-title" className="mb-2 text-[14px] font-bold">Availability ({color})</h2>
-            <ul className="space-y-1.5 text-[13px]">
-              {world().distributionCenters.map((dc) => {
-                const key = dc.serves === "West" ? "west" : "east";
-                const units = colorSkus.reduce((n, k) => n + k.stock[key], 0);
-                return (
-                  <li key={dc.id} className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span>
-                      <span aria-hidden="true" className={`mr-1.5 inline-block h-2 w-2 rounded-full ${units > 0 ? "bg-[var(--tw-success)]" : "bg-[var(--tw-red)]"}`} />
-                      {dc.name.replace(/^Tidewalk /, "")}{key === delivery.home ? " (your DC)" : ""}
-                    </span>
-                    <span className="tabular-nums">{units.toLocaleString("en-US")} pairs · ETA to {ctx.unit.address.city}: {delivery.eta(key)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-            {stockAt(p, delivery.home) === 0 && stockAt(p, other) > 0 ? (
-              <p className="mt-1 text-[12px]" style={{ color: "var(--tw-muted)" }}>Out at your DC: ships from the other DC with a longer lead time.</p>
-            ) : null}
+            {stock && warehouses.length ? (
+              <ul className="space-y-1.5 text-[13px]">
+                {warehouses.map((wh) => {
+                  const units = colorSkus.reduce((n, k) => n + (stock.bySku.get(k.id)?.[wh] ?? 0), 0);
+                  return (
+                    <li key={wh} className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span>
+                        <span aria-hidden="true" className={`mr-1.5 inline-block h-2 w-2 rounded-full ${units > 0 ? "bg-[var(--tw-success)]" : "bg-[var(--tw-red)]"}`} />
+                        {dcName(wh)}
+                      </span>
+                      <span className="tabular-nums">{units.toLocaleString("en-US")} pairs</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <ConnectNote state={v.state} what="stock per distribution center" />}
           </section>
 
           {quota ? (
             <section data-capability="08" className="rounded-[4px] bg-[var(--tw-gray-100)] p-4 text-[13px]">
               <p className="font-bold">New-product allocation</p>
               <p className="mt-1">
-                {rep?.name} has <strong>{quota.remaining}</strong> of {quota.allocated} pairs left for their accounts this season ({quota.used} used). Orders above the remainder are blocked.
+                Your sales rep has <strong>{quota.remaining}</strong> of {quota.allocated} pairs left for their accounts this season ({quota.used} used). Orders above the remainder are blocked.
               </p>
               <div className="mt-2 h-1.5 bg-white" role="progressbar" aria-label="Allocation used" aria-valuemin={0} aria-valuemax={quota.allocated} aria-valuenow={quota.used}>
                 <div className={`h-1.5 ${quota.remaining === 0 ? "bg-[var(--tw-red)]" : "bg-[var(--tw-ink)]"}`} style={{ width: `${quota.allocated ? Math.min(100, (quota.used / quota.allocated) * 100) : 100}%` }} />
               </div>
             </section>
-          ) : null}
+          ) : p.isNew && !s ? <div data-capability="08"><ConnectNote state={v.state} what="the new-product allocation left" /></div> : null}
 
           <Accordion
             items={[
@@ -198,8 +203,7 @@ export default async function ProductPage({ params, searchParams }: { params: Id
                 title: "Shipping from your DC",
                 content: (
                   <div className="space-y-2 text-[13px]">
-                    <p><strong>{delivery.homeDc.name}</strong> ({delivery.homeDc.city}, {delivery.homeDc.state}) serves {ctx.unit.name}: {delivery.eta(delivery.home)}.</p>
-                    <p>Sizes out of stock there ship from the other DC: {delivery.eta(other)}. Flat freight of $12 per shipment.</p>
+                    <p>Orders ship from the distribution center that serves your unit&apos;s ZIP code (East or West). Sizes out of stock there ship from the other DC, with a longer lead time.</p>
                     <p>Orders over your unit&apos;s approval limit wait for your approver before they ship. <Link href="/distribution" className="underline">Coverage map</Link></p>
                   </div>
                 ),
@@ -227,17 +231,19 @@ export default async function ProductPage({ params, searchParams }: { params: Id
       <section id="size-run" aria-labelledby="size-run-title" data-capability="04" className="relative mt-12 overflow-x-clip border-t border-[var(--tw-gray-300)] pt-8">
         <SectionTitle title="Order the full size run" sub={`Every color × US size in one go. Quantities in pairs, multiples of ${p.casePack}; the tier price updates as you type.`} />
         <h2 id="size-run-title" className="tw-sr-only">Order the full size run</h2>
-        <SizeMatrix
-          productId={p.id}
-          skus={p.skus}
-          tiers={tiers}
-          casePack={p.casePack}
-          inCart={inCart}
-          homeDc={delivery.home}
-          quotaRemaining={quota ? quota.remaining : null}
-          actions={{ cart: addSizeRun, quote: addSizeRunToQuote, list: addSizeRunToList }}
-          canBuy={s.can.buy}
-        />
+        {s ? (
+          <SizeMatrix
+            productId={p.id}
+            skus={p.skus}
+            tiers={tiers}
+            casePack={p.casePack}
+            inCart={inCart}
+            homeDc="east"
+            quotaRemaining={quota ? quota.remaining : null}
+            actions={{ cart: addSizeRun, quote: addSizeRunToQuote, list: addSizeRunToList }}
+            canBuy={Boolean(s?.can.buy)}
+          />
+        ) : <ConnectNote state={v.state} what="size-run ordering" />}
       </section>
 
       {related.length ? (
@@ -249,9 +255,7 @@ export default async function ProductPage({ params, searchParams }: { params: Id
                 key={r.id}
                 p={r}
                 priceListId={pl}
-                quota={r.isNew && rep ? quotaFor(rep.id, r.id) : null}
-                homeStock={stockAt(r, delivery.home)}
-                dcLabel={delivery.homeDc.city}
+                quota={quotaMap(quotas)?.get(r.id) ?? null}
                 back={here}
                 compact
               />

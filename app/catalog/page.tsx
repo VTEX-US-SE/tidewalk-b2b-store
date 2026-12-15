@@ -1,17 +1,14 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { B2bProductTile } from "@/components/b2b/B2bProductTile";
-import { netOf, stockAt, swatchOf, tiersOf } from "@/components/b2b/product-view";
+import { netOf, swatchOf, tiersOf } from "@/components/b2b/product-view";
 import { DEPARTMENTS, catalogHref } from "@/components/b2b/site-nav";
 import { Alert, SourceNote } from "@/components/ui";
-import { catalogQuery, deliveryView, quotaFor, repForOrganization } from "@/lib/commerce";
+import { quotaMap, stockView, viewer, type StockView } from "@/components/b2b/b2b-view";
+import { catalogQuery } from "@/lib/commerce";
 import { getData } from "@/lib/data";
-import { demo } from "@/lib/data/demo-store";
 import type { Product } from "@/lib/domain/types";
 import { formatUsd } from "@/lib/format";
-import { world } from "@/lib/mock/world";
 import { str, type SearchParams } from "@/lib/params";
-import { getSession } from "@/lib/session";
 
 export const metadata = { title: "Catalog" };
 
@@ -19,7 +16,6 @@ const CATEGORIES = ["Flip Flops", "Sandals", "Slides", "Espadrilles", "Slippers"
 const PAGE = 24;
 const SORTS: Record<string, string> = {
   recommended: "Recommended",
-  best: "Best sellers",
   new: "New releases",
   "price-asc": "Net price: low to high",
   "price-desc": "Net price: high to low",
@@ -28,10 +24,9 @@ const SORTS: Record<string, string> = {
 const PRICE_BANDS = [10, 15, 20, 30];
 
 export default async function CatalogPage({ searchParams }: { searchParams: SearchParams }) {
-  const s = await getSession();
-  if (!s) redirect("/login");
-  if (!s.context) redirect("/assisted");
-  const ctx = s.context;
+  const v = await viewer();
+  const s = v.session;
+  const ctx = s?.context ?? null;
   const sp = await searchParams;
   const f = {
     q: str(sp.q),
@@ -41,19 +36,17 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
     size: str(sp.size),
     max: str(sp.max),
     stock: str(sp.stock) === "1" ? "1" : "",
-    favorites: str(sp.favorites) === "1" ? "1" : "",
     new: str(sp.new) === "1" ? "1" : "",
     sort: SORTS[str(sp.sort)] ? str(sp.sort) : "",
   };
   const view = str(sp.view) === "list" ? "list" : "grid";
   const shown = Math.max(PAGE, Math.floor(Number(str(sp.n)) || PAGE));
 
-  const res = await getData().searchProducts(catalogQuery(ctx, { query: f.q || undefined, category: f.category || undefined }));
-  const owner = s.buyer?.id ?? s.user.id;
-  const favorites = demo().wishlists.get(owner) ?? new Set<string>();
-  const delivery = deliveryView(ctx.unit);
-  const rep = repForOrganization(ctx.organization.id);
-  const pl = ctx.priceList.id;
+  const query = catalogQuery(ctx, { query: f.q || undefined, category: f.category || undefined });
+  const res = await getData().searchProducts(query);
+  const pl = query.priceListId;
+  const quotas = quotaMap(v.session && v.bff ? await v.bff.listQuotas().catch(() => null) : null);
+  const inStock = (k: Product["skus"][number]) => k.stock.east + k.stock.west > 0;
   const maxPrice = Number(f.max) || 0;
 
   // Facet values come from the buyer's scope before the facet itself is applied.
@@ -61,17 +54,16 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
   const products = sortProducts(
     scoped.filter((p) => {
       if (f.new && !p.isNew) return false;
-      if (f.favorites && !favorites.has(p.id)) return false;
       if (f.color && !p.colors.includes(f.color)) return false;
       if (f.size && !p.skus.some((k) => k.size === f.size)) return false;
       if (maxPrice && netOf(p, pl) > maxPrice * 100) return false;
-      if (f.stock && !p.skus.some((k) => k.stock[delivery.home] > 0 && (!f.size || k.size === f.size) && (!f.color || k.color === f.color))) return false;
+      if (f.stock && !p.skus.some((k) => inStock(k) && (!f.size || k.size === f.size) && (!f.color || k.color === f.color))) return false;
       return true;
     }),
     f.sort,
     pl,
-    ctx.organization.profile,
   );
+  const listStock = view === "list" ? await stockView(v, sortedIds(products, shown)) : null;
   const colors = [...new Set(scoped.flatMap((p) => p.colors))].sort();
   const sizes = sortSizes([...new Set(scoped.flatMap((p) => p.skus.map((k) => k.size)))]);
   const categories = CATEGORIES.filter((c) => scoped.some((p) => p.category === c));
@@ -96,7 +88,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
         <div>
           <h1 className="text-[24px] font-bold uppercase leading-tight md:text-[32px]">{title}</h1>
           <p className="mt-1 text-[13px]" style={{ color: "var(--tw-muted)" }}>
-            {ctx.organization.profile} catalog · {ctx.priceList.name} prices · stock at {delivery.homeDc.city}, {delivery.homeDc.state}
+            {ctx ? [ctx.organization.name, ctx.priceList.name && `${ctx.priceList.name} prices`].filter(Boolean).join(" · ") : "Sign in to see your contract prices, case packs and stock per distribution center."}
           </p>
         </div>
         <form className="flex flex-wrap items-center gap-2 text-[13px] md:gap-3" aria-label="Sort and view">
@@ -130,7 +122,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               <div className="flex flex-wrap gap-1.5">
                 {active.map(([k, v]) => (
                   <Link key={k} href={href({ [k]: "", n: "" })} className="rounded-[24px] border border-[var(--tw-gray-300)] px-2.5 py-1 hover:border-[var(--tw-ink)]">
-                    {k === "stock" ? `In stock at ${delivery.homeDc.city}` : k === "new" ? "New releases" : k === "favorites" ? "Favorites" : k === "max" ? `Under $${v}` : v} ✕
+                    {k === "stock" ? "In stock" : k === "new" ? "New releases" : k === "max" ? `Under $${v}` : v} ✕
                   </Link>
                 ))}
                 <Link href="/catalog" className="px-1 py-1 underline">Reset</Link>
@@ -147,10 +139,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
             </Facet>
             <Facet title="Availability" capability="10">
               <FacetLink href={href({ stock: f.stock ? "" : "1", n: "" })} on={Boolean(f.stock)}>
-                In stock at {delivery.homeDc.city}, {delivery.homeDc.state}
+                In stock
               </FacetLink>
               <FacetLink href={href({ new: f.new ? "" : "1", n: "" })} on={Boolean(f.new)}>New releases (allocated)</FacetLink>
-              <FacetLink href={href({ favorites: f.favorites ? "" : "1", n: "" })} on={Boolean(f.favorites)}>Favorites</FacetLink>
             </Facet>
             <Facet title="Color">
               <ul className="flex flex-wrap gap-2">
@@ -190,7 +181,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
               <Link href="/catalog" className="tw-btn tw-btn--secondary mt-4">Reset filters</Link>
             </div>
           ) : view === "list" ? (
-            <ListView products={products.slice(0, shown)} pl={pl} home={delivery.home} back={here} />
+            <ListView products={products.slice(0, shown)} pl={pl} stock={listStock} back={here} />
           ) : (
             <ul className="grid grid-cols-2 gap-x-2 gap-y-6 md:grid-cols-3 xl:grid-cols-4">
               {products.slice(0, shown).map((p) => (
@@ -198,12 +189,9 @@ export default async function CatalogPage({ searchParams }: { searchParams: Sear
                   <B2bProductTile
                     p={p}
                     priceListId={pl}
-                    favorite={favorites.has(p.id)}
-                    quota={p.isNew && rep ? quotaFor(rep.id, p.id) : null}
-                    homeStock={stockAt(p, delivery.home)}
-                    dcLabel={delivery.homeDc.city}
+                    quota={quotas?.get(p.id) ?? null}
                     back={here}
-                    canBuy={s.can.buy}
+                    canBuy={Boolean(s?.can.buy)}
                   />
                 </li>
               ))}
@@ -244,12 +232,13 @@ function FacetLink({ href, on, children }: { href: string; on: boolean; children
   );
 }
 
-function ListView({ products, pl, home, back }: { products: Product[]; pl: string; home: "east" | "west"; back: string }) {
+function ListView({ products, pl, stock, back }: { products: Product[]; pl: string; stock: StockView | null; back: string }) {
+  const pairs = (p: Product) => (stock ? p.skus.reduce((n, k) => n + Object.values(stock.bySku.get(k.id) ?? {}).reduce((a, b) => a + b, 0), 0) : null);
   return (
     <div className="overflow-x-auto border border-[var(--tw-gray-300)]">
       <table className="dense w-full text-[13px]">
         <thead>
-          <tr><th>Style</th><th className="num">Net</th><th className="num">MSRP</th><th className="num">Margin</th><th>Volume tier</th><th className="num">Case</th><th className="num">At your DC</th><th /></tr>
+          <tr><th>Style</th><th className="num">Net</th><th className="num">MSRP</th><th className="num">Margin</th><th>Volume tier</th><th className="num">Case</th><th className="num">Pairs in stock (all DCs)</th><th /></tr>
         </thead>
         <tbody>
           {products.map((p) => {
@@ -266,7 +255,7 @@ function ListView({ products, pl, home, back }: { products: Product[]; pl: strin
                 <td className="num">{p.msrp ? `${Math.round((1 - net / p.msrp) * 100)}%` : "n/a"}</td>
                 <td>{next ? `${formatUsd(next.unitPrice)} at ${next.minQuantity}+` : "Single price"}</td>
                 <td className="num">{p.casePack}</td>
-                <td className="num">{stockAt(p, home).toLocaleString("en-US")}</td>
+                <td className="num">{pairs(p)?.toLocaleString("en-US") ?? "Sign in"}</td>
                 <td><Link href={`/products/${encodeURIComponent(p.id)}?back=${encodeURIComponent(back)}`} className="underline">Order sizes</Link></td>
               </tr>
             );
@@ -277,19 +266,18 @@ function ListView({ products, pl, home, back }: { products: Product[]; pl: strin
   );
 }
 
-function sortProducts(list: Product[], sort: string, pl: string, profile: string): Product[] {
+function sortProducts(list: Product[], sort: string, pl: string): Product[] {
   const out = [...list];
   if (sort === "price-asc") return out.sort((a, b) => netOf(a, pl) - netOf(b, pl));
   if (sort === "price-desc") return out.sort((a, b) => netOf(b, pl) - netOf(a, pl));
   if (sort === "margin") return out.sort((a, b) => margin(b, pl) - margin(a, pl));
   if (sort === "new") return out.sort((a, b) => Number(b.isNew) - Number(a.isNew));
-  if (sort === "best") {
-    const orgs = new Set(world().organizations.filter((o) => o.profile === profile).map((o) => o.id));
-    const pairs = new Map<string, number>();
-    for (const o of demo().orders) if (orgs.has(o.organizationId)) for (const l of o.lines) pairs.set(l.productId, (pairs.get(l.productId) ?? 0) + l.quantity);
-    return out.sort((a, b) => (pairs.get(b.id) ?? 0) - (pairs.get(a.id) ?? 0) || b.reviewCount - a.reviewCount);
-  }
   return out;
+}
+
+/** SKU ids of the first products, for one inventory call per list page. */
+function sortedIds(products: Product[], n: number): string[] {
+  return products.slice(0, n).flatMap((p) => p.skus.map((k) => k.id));
 }
 
 function margin(p: Product, pl: string) {

@@ -3,7 +3,8 @@ import type { PriceTier, Product } from "@/lib/domain/types";
 
 /** Volume tiers of a product on the buyer's price list, lowest quantity first. */
 export function tiersOf(p: Product, priceListId: string): PriceTier[] {
-  return normalizeTiers(p.prices[priceListId] ?? []);
+  const list = p.prices[priceListId] ?? p.prices.default ?? Object.values(p.prices)[0] ?? [];
+  return normalizeTiers(list).filter((t) => t.unitPrice > 0);
 }
 
 /** Net unit price at the first tier (1+ pairs), in cents. */

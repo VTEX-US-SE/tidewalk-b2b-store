@@ -1,9 +1,7 @@
 import Link from "next/link";
-import { stopImpersonation, switchUnit } from "@/app/actions";
+import { stopImpersonation } from "@/app/actions";
 import { AccountBar } from "@/components/site/AccountBar";
-import { dcForUnit, repForOrganization } from "@/lib/commerce";
-import { unitsFor, type Session } from "@/lib/session";
-import { UnitSwitcher } from "./UnitSwitcher";
+import type { Session } from "@/lib/session";
 
 export type AccountLink = { label: string; href: string };
 
@@ -14,42 +12,31 @@ export function accountLinks(s: Session, pendingApprovals: number): AccountLink[
   links.push({ label: "Orders", href: "/orders" }, { label: "Quotes", href: "/quotes" });
   if (s.can.approve) links.push({ label: pendingApprovals ? `Approvals (${pendingApprovals})` : "Approvals", href: "/approvals" });
   if (s.user.organizationId) links.push({ label: "Organization", href: "/organization" });
-  if (s.can.sell) links.push({ label: "Assisted selling", href: "/assisted" });
-  if (s.can.sell || s.user.roles.includes("ops")) links.push({ label: "Quotas", href: "/quotas" });
+  if (s.can.sell) links.push({ label: "Assisted selling", href: "/assisted" }, { label: "Quotas", href: "/quotas" });
   links.push({ label: "Distribution", href: "/distribution" });
   return links;
 }
 
-/** SKIN's AccountBar filled from the session: org, unit (switcher), profile, price list, rep, DC. No persona switcher: identity comes from sign-in. */
+/**
+ * SKIN's AccountBar filled from the BFF session (getMe + contract):
+ * organization, unit, customer class, price table, and the rep's
+ * "acting for" pill. Rendered only for a signed-in session.
+ */
 export function B2bAccountBar({ s, links }: { s: Session; links: AccountLink[] }) {
   const ctx = s.context;
-  const route = ctx ? dcForUnit(ctx.unit) : null;
-  const rep = ctx ? repForOrganization(ctx.organization.id) : null;
-  const units = s.buyer ? unitsFor(s.buyer) : [];
   return (
     <AccountBar
-      organization={ctx?.organization.name ?? "Tidewalk Footwear"}
-      unit={ctx && units.length <= 1 ? ctx.unit.name : undefined}
-      profile={ctx?.organization.profile}
-      priceList={ctx?.priceList.name}
-      salesRep={rep ? { name: rep.name, email: rep.email, phone: rep.phone } : undefined}
-      distributionCenter={route ? `${route.dc.city}, ${route.dc.state}` : undefined}
-      impersonating={s.isImpersonating && s.buyer ? { customerName: `${s.buyer.name}, ${ctx?.organization.name ?? ""}`, stopAction: stopImpersonation } : undefined}
+      organization={ctx?.organization.name || s.user.name}
+      unit={ctx?.unit.name}
+      profile={ctx?.organization.profile || undefined}
+      priceList={ctx?.priceList.name || undefined}
+      impersonating={s.isImpersonating ? { customerName: ctx?.organization.name ?? "", stopAction: stopImpersonation } : undefined}
       actions={
-        <>
-          {ctx && units.length > 1 ? (
-            <UnitSwitcher
-              action={switchUnit}
-              value={ctx.unit.id}
-              options={units.map((u) => ({ value: u.id, label: `${u.kind === "HQ" ? "HQ" : "Store"}: ${u.name}` }))}
-            />
-          ) : null}
-          <nav aria-label="Account" className="hidden flex-wrap items-center gap-3 lg:flex">
-            {links.filter((l) => !["Quick order", "Lists"].includes(l.label)).map((l) => (
-              <Link key={l.href} href={l.href} className="font-bold underline-offset-2 hover:underline">{l.label}</Link>
-            ))}
-          </nav>
-        </>
+        <nav aria-label="Account" className="hidden flex-wrap items-center gap-3 lg:flex">
+          {links.filter((l) => !["Quick order", "Lists"].includes(l.label)).map((l) => (
+            <Link key={l.href} href={l.href} className="font-bold underline-offset-2 hover:underline">{l.label}</Link>
+          ))}
+        </nav>
       }
     />
   );
