@@ -1,51 +1,47 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { deleteSavedCart, loadSavedCart, toggleWishlist } from "@/app/actions";
-import { Alert, Card, PageHeader, Stars, btn } from "@/components/account/ui";
-import { catalogQuery, priceCart } from "@/lib/commerce";
-import { getData } from "@/lib/data";
-import { demo } from "@/lib/data/demo-store";
-import { normalizeTiers } from "@/lib/domain/pricing";
-import { formatDate, formatUsd } from "@/lib/format";
+import { deleteSavedCart, loadSavedCart } from "@/app/actions";
+import { b2bGate, BffProblem, Empty, read } from "@/components/account/B2bState";
+import { Alert, Card, PageHeader, btn } from "@/components/account/ui";
+import type { SkuQuantity } from "@/lib/bff/contract";
+import { formatDate } from "@/lib/format";
 import { str, type SearchParams } from "@/lib/params";
-import { getSession } from "@/lib/session";
 
-export const metadata = { title: "Saved carts and favorites" };
+export const metadata = { title: "Lists and saved carts" };
+
+function Items({ items }: { items: SkuQuantity[] }) {
+  return <span className="text-xs text-[var(--tw-muted)]">{items.length} SKUs · {items.reduce((n, i) => n + i.quantity, 0)} units</span>;
+}
 
 export default async function ListsPage({ searchParams }: { searchParams: SearchParams }) {
-  const s = await getSession();
-  if (!s) redirect("/login");
-  if (!s.context) redirect("/assisted");
-  const ctx = s.context;
   const sp = await searchParams;
-  const owner = s.buyer?.id ?? s.user.id;
-  const saved = demo().savedCarts.filter((c) => c.ownerId === owner);
-  const pricedSaved = await Promise.all(saved.map(async (c) => ({ cart: c, priced: await priceCart(ctx, c.lines) })));
-  const favIds = [...(demo().wishlists.get(owner) ?? [])];
-  const res = await getData().searchProducts(catalogQuery(ctx));
-  const favorites = res.products.filter((p) => favIds.includes(p.id));
+  const header = (
+    <PageHeader
+      capability="Capabilities 3 and 4 · Saved carts and lists"
+      title="Lists and saved carts"
+      subtitle="Order guides, favorites and saved carts. Add any of them to the cart in one click."
+    />
+  );
+  const g = await b2bGate("your lists and saved carts");
+  if (!g.ok) return <div data-capability="03">{header}{g.view}</div>;
+  const [lists, carts] = await Promise.all([read(() => g.bff.listShoppingLists()), read(() => g.bff.listSavedCarts())]);
 
   return (
     <div data-capability="03">
-      <PageHeader capability="Capability 3 · Find and buy" title="Saved carts and favorites" />
-      {str(sp.saved) ? <Alert tone="green">Cart saved. It was emptied so you can start a new one.</Alert> : null}
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card title={`Saved carts and order guides (${saved.length})`}>
-          {saved.length === 0 ? (
-            <p className="text-sm text-slate-600">No saved carts. Save one from the cart page or add sizes to a list from a product page.</p>
-          ) : (
-            <table className="dense w-full text-sm">
-              <thead><tr><th>Name</th><th>Saved</th><th className="num">Units</th><th className="num">Value now</th><th /></tr></thead>
+      {header}
+      {str(sp.error) ? <Alert tone="red">{str(sp.error)}</Alert> : null}
+      {str(sp.saved) ? <Alert tone="green">Saved &quot;{str(sp.saved)}&quot;.</Alert> : null}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Shopping lists">
+          {lists.data === null ? <BffProblem message={lists.error ?? ""} /> : lists.data.filter((l) => l.items.length).length === 0 ? <Empty>No lists yet. On a product page, use &quot;Add to list&quot;.</Empty> : (
+            <table className="dense w-full">
+              <thead><tr><th>List</th><th>Created</th><th /></tr></thead>
               <tbody>
-                {pricedSaved.map(({ cart, priced }) => (
-                  <tr key={cart.id}>
-                    <td className="font-medium">{cart.name}</td>
-                    <td>{formatDate(cart.createdAt)}</td>
-                    <td className="num">{cart.lines.reduce((n, l) => n + l.quantity, 0)}</td>
-                    <td className="num">{formatUsd(priced.total)}</td>
-                    <td className="flex justify-end gap-1">
-                      <form action={loadSavedCart}><input type="hidden" name="id" value={cart.id} /><button className={`${btn.primary} py-1 text-xs`}>Add to cart</button></form>
-                      <form action={deleteSavedCart}><input type="hidden" name="id" value={cart.id} /><button className={`${btn.danger} py-1 text-xs`}>Delete</button></form>
+                {lists.data.filter((l) => l.items.length).map((l) => (
+                  <tr key={l.id}>
+                    <td className="font-semibold">{l.name}<div><Items items={l.items} /></div></td>
+                    <td>{formatDate(l.createdAt)}</td>
+                    <td className="flex flex-wrap gap-2">
+                      <form action={loadSavedCart}><input type="hidden" name="items" value={JSON.stringify(l.items)} /><button className={btn.primary}>Add to cart</button></form>
+                      <form action={deleteSavedCart}><input type="hidden" name="listId" value={l.id} /><button className={btn.secondary}>Clear</button></form>
                     </td>
                   </tr>
                 ))}
@@ -53,22 +49,20 @@ export default async function ListsPage({ searchParams }: { searchParams: Search
             </table>
           )}
         </Card>
-        <Card title={`Favorites (${favorites.length})`}>
-          {favorites.length === 0 ? (
-            <p className="text-sm text-slate-600">No favorites yet. Use the heart on any product.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {favorites.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                  <div>
-                    <Link href={`/products/${p.id}`} className="font-medium hover:underline">{p.name}</Link>
-                    <div><Stars rating={p.rating} count={p.reviewCount} /></div>
-                  </div>
-                  <span className="tabular-nums">{formatUsd(normalizeTiers(p.prices[ctx.priceList.id] ?? [])[0]?.unitPrice ?? 0)}</span>
-                  <form action={toggleWishlist}><input type="hidden" name="productId" value={p.id} /><button className="text-xs text-red-700 hover:underline">Remove</button></form>
-                </li>
-              ))}
-            </ul>
+        <Card title="Saved carts">
+          {carts.data === null ? <BffProblem message={carts.error ?? ""} /> : carts.data.length === 0 ? <Empty>No saved carts yet. In the cart, use &quot;Save cart&quot;.</Empty> : (
+            <table className="dense w-full">
+              <thead><tr><th>Saved cart</th><th>Created</th><th /></tr></thead>
+              <tbody>
+                {carts.data.map((c) => (
+                  <tr key={c.id}>
+                    <td className="font-semibold">{c.name}<div><Items items={c.items} /></div></td>
+                    <td>{formatDate(c.createdAt)}</td>
+                    <td><form action={loadSavedCart}><input type="hidden" name="items" value={JSON.stringify(c.items)} /><button className={btn.primary}>Add to cart</button></form></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </Card>
       </div>

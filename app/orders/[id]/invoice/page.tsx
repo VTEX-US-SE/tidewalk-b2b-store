@@ -1,49 +1,41 @@
-import { notFound, redirect } from "next/navigation";
-import { visibleOrders } from "@/lib/commerce";
-import { formatDate, formatUsd } from "@/lib/format";
-import { world } from "@/lib/mock/world";
+import { b2bGate, BffProblem, read, usd } from "@/components/account/B2bState";
+import { PageHeader, btn } from "@/components/account/ui";
+import { formatDate } from "@/lib/format";
 import type { IdParams } from "@/lib/params";
-import { getSession } from "@/lib/session";
 
 export const metadata = { title: "Invoice" };
 
-/** Printable demo invoice. In VTEX, the ERP posts the invoice to OMS and the invoice URL comes from packageAttachment. */
 export default async function InvoicePage({ params }: { params: IdParams }) {
-  const s = await getSession();
-  if (!s) redirect("/login");
   const { id } = await params;
-  const o = visibleOrders(s).find((x) => x.id === id);
-  if (!o?.invoice) notFound();
-  const unit = world().orgUnits.find((u) => u.id === o.orgUnitId);
-  const org = world().organizations.find((x) => x.id === o.organizationId);
+  const orderId = decodeURIComponent(id);
+  const header = <PageHeader capability="Capability 9 · Order tracking" title={`Invoice for order ${orderId}`} />;
+  const g = await b2bGate("this invoice");
+  if (!g.ok) return <div data-capability="09">{header}{g.view}</div>;
+  const [inv, order] = await Promise.all([read(() => g.bff.getInvoice(orderId)), read(() => g.bff.getOrder(orderId))]);
+  if (inv.data === null) return <div data-capability="09">{header}<BffProblem message={inv.error ?? ""} /></div>;
+
   return (
-    <article data-capability="09" className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-8 text-sm">
-      <header className="flex justify-between">
+    <article data-capability="09" className="tw-acc-card max-w-3xl p-8">
+      <header className="flex flex-wrap justify-between gap-4">
         <div>
-          <p className="text-xl font-bold">Tidewalk Footwear</p>
-          <p className="text-slate-500">Wholesale Division · demo invoice</p>
+          <p className="text-xl font-bold">TIDEWALK</p>
+          <p className="text-xs text-[var(--tw-muted)]">Tidewalk Footwear Co.</p>
         </div>
-        <div className="text-right">
-          <p className="text-lg font-semibold">Invoice {o.invoice.number}</p>
-          <p>Issued {formatDate(o.invoice.issuedAt)}</p>
-          <p>Order {o.id}</p>
+        <div className="text-right text-sm">
+          <p className="font-bold">Invoice {inv.data.number}</p>
+          <p>Issued {formatDate(inv.data.issuedAt)}</p>
+          <p>Order {inv.data.orderId}</p>
         </div>
       </header>
-      <section className="mt-6">
-        <p className="text-slate-500">Bill to</p>
-        <p>{org?.name}<br />{unit?.name}<br />{unit?.address.street}<br />{unit?.address.city}, {unit?.address.state} {unit?.address.zip}</p>
-        <p className="mt-2">Terms: {o.paymentTerm}</p>
-      </section>
-      <table className="dense mt-6 w-full">
-        <thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit</th><th className="num">Amount</th></tr></thead>
-        <tbody>
-          {o.lines.map((l) => (
-            <tr key={l.skuId}><td>{l.productName}, {l.size} <code className="text-xs">{l.skuId}</code></td><td className="num">{l.quantity}</td><td className="num">{formatUsd(l.unitPrice)}</td><td className="num">{formatUsd(l.total)}</td></tr>
-          ))}
-        </tbody>
-        <tfoot><tr><td colSpan={3} className="text-right font-semibold">Amount due</td><td className="num font-semibold">{formatUsd(o.invoice.amount)}</td></tr></tfoot>
-      </table>
-      <p className="mt-6 text-xs text-slate-500">Fictional document for a product demo. Not a tax document.</p>
+      {order.data ? (
+        <table className="dense mt-6 w-full">
+          <thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Unit</th><th className="num">Total</th></tr></thead>
+          <tbody>{order.data.items.map((i) => <tr key={i.skuId}><td>{i.name}</td><td className="num">{i.quantity}</td><td className="num">{usd(i.unitPriceCents)}</td><td className="num">{usd(i.totalCents)}</td></tr>)}</tbody>
+        </table>
+      ) : null}
+      <p className="mt-6 text-right text-lg font-bold">Amount due {usd(inv.data.amountCents)}</p>
+      {order.data ? <p className="text-right text-sm text-[var(--tw-muted)]">Payment: {order.data.paymentMethod}</p> : null}
+      {inv.data.url ? <p className="mt-4"><a href={inv.data.url} target="_blank" rel="noopener noreferrer" className={btn.secondary}>Download the invoice file</a></p> : null}
     </article>
   );
 }

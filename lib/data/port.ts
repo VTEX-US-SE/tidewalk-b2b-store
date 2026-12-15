@@ -1,6 +1,6 @@
 import type { Order, Product } from "../domain/types";
 
-/** mock: local data only; vtex-public: account's public search + local data; vtex: account APIs with app key/token. */
+/** vtex-public: the account's public Intelligent Search; mock: no catalog configured. ("vtex" kept for type compatibility.) */
 export type DataSource = "mock" | "vtex-public" | "vtex";
 
 export interface CatalogQuery {

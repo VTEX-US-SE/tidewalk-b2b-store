@@ -1,34 +1,18 @@
 import "server-only";
-import { vtexConfig } from "../vtex/http";
-import { mockAdapter } from "./mock-adapter";
-import { createPublicSearchAdapter } from "./public-search-adapter";
+import { createIsAdapter, noCatalogAdapter, storeSite } from "./is-adapter";
 import type { DataPort } from "./port";
-import { createVtexAdapter } from "./vtex-adapter";
 
 /**
- * Picks the adapter from the environment. DATA_SOURCE=mock forces mock;
- * account + app key + app token use the VTEX APIs (to be retired for the BFF);
- * DATA_SOURCE=vtex-public opts in to the account's public Intelligent Search
- * ranking over the local catalog. Default: mock (dump + b2b-seed.json).
- * Slot for a BFF adapter: when BFF_URL is set, a `bff` adapter implementing
- * DataPort (lib/bff/client.ts) takes precedence over these three.
- * Read per call (not at module load) so builds never need env vars.
+ * Catalog reads (search, PLP, PDP): the account's public Intelligent Search,
+ * on by default with VTEX_ACCOUNT (seglobal4). Every B2B read and write
+ * (organization, contract prices, cart, orders, quotes, approvals, quotas, DCs)
+ * goes through the BFF (lib/bff, selected by BFF_URL); see lib/b2b.ts.
  */
 export function getData(): DataPort {
-  if (process.env.DATA_SOURCE?.trim() === "mock") return mockAdapter;
-  const cfg = vtexConfig();
-  if (cfg) return createVtexAdapter(cfg);
-  const account = process.env.VTEX_ACCOUNT?.trim();
-  if (account && process.env.DATA_SOURCE?.trim() === "vtex-public") {
-    return createPublicSearchAdapter({
-      account,
-      environment: process.env.VTEX_ENVIRONMENT?.trim() || "vtexcommercestable",
-      locale: process.env.VTEX_LOCALE?.trim() || "en-US",
-    });
-  }
-  return mockAdapter;
+  const site = storeSite();
+  return site ? createIsAdapter(site) : noCatalogAdapter;
 }
 
 export function vtexAccountName(): string | null {
-  return process.env.VTEX_ACCOUNT?.trim() || null;
+  return storeSite()?.account ?? null;
 }

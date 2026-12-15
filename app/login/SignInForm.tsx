@@ -10,7 +10,7 @@ export function SignInForm() {
         <label htmlFor="email" className="block text-sm font-semibold text-[#1A1A1E]">Email</label>
         <input id="email" name="email" type="email" autoComplete="username" required defaultValue={state.email}
           aria-invalid={Boolean(state.error)} aria-describedby={state.error ? "signin-error" : undefined}
-          className="mt-1 w-full border border-[#D2D2D2] px-3 py-2.5 text-sm focus:border-[#1A1A1E] focus:outline-none" placeholder="casey.morgan@freshway.example.com" />
+          className="mt-1 w-full border border-[#D2D2D2] px-3 py-2.5 text-sm focus:border-[#1A1A1E] focus:outline-none" />
       </div>
       <div>
         <label htmlFor="password" className="block text-sm font-semibold text-[#1A1A1E]">Password</label>
@@ -21,7 +21,6 @@ export function SignInForm() {
       <button disabled={pending} className="w-full rounded-full bg-[#1A1A1E] py-3 text-sm font-semibold text-white disabled:opacity-60">
         {pending ? "Signing in…" : "Sign in"}
       </button>
-      <p className="text-xs text-[#8E8E8E]">Demo store: the email picks a demo account; passwords are not checked.</p>
     </form>
   );
 }

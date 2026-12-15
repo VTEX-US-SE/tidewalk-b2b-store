@@ -8,7 +8,7 @@ const box = "rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm foc
 const primary = "rounded-md bg-tide px-3 py-1.5 text-sm font-medium text-white hover:bg-tide-dark disabled:opacity-50";
 
 export function QuickOrderForm({ compact = false, examples = [] }: { compact?: boolean; examples?: string[] }) {
-  const ex = examples.length >= 3 ? examples : ["TW-HAR-BLK-W9M8", "TW-HAR-NVY-W10M9", "TW-DUN-SND-W10M9"];
+  const ex = examples.length >= 3 ? examples : ["SKU-1", "SKU-2", "SKU-3"];
   const [state, action, pending] = useActionState<QuickOrderState | null, FormData>(quickOrder, null);
 
   return (

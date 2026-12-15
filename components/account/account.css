@@ -57,3 +57,8 @@
 @media (max-width: 767px) {
   .tw-account table.dense { display: block; overflow-x: auto; white-space: nowrap; }
 }
+
+/* Empty and gate states. */
+.tw-acc-empty { border: 1px dashed var(--tw-gray-300, #d2d2d2); background: var(--tw-gray-50, #f9f9f9); padding: 24px; color: var(--tw-muted, #6c757d); }
+.tw-acc-empty__title { font-size: 16px; font-weight: 700; color: var(--tw-ink, #1a1a1e); margin-bottom: 4px; }
+.tw-acc-empty code { font-size: 13px; background: #fff; padding: 1px 4px; border: 1px solid var(--tw-gray-100, #f4f4f4); }

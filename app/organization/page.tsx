@@ -1,114 +1,119 @@
-import { redirect } from "next/navigation";
-import { Badge, Card, PageHeader, SourceNote } from "@/components/account/ui";
-import { dcForUnit } from "@/lib/commerce";
-import { getData } from "@/lib/data";
-import { formatUsd } from "@/lib/format";
-import { world } from "@/lib/mock/world";
-import { getSession } from "@/lib/session";
+import { b2bGate, BffProblem, Empty, read, usd } from "@/components/account/B2bState";
+import { Badge, Card, PageHeader } from "@/components/account/ui";
+import { formatDate } from "@/lib/format";
 
 export const metadata = { title: "Organization" };
 
-// Demo personas mapped to predefined VTEX storefront roles (Storefront Roles guide).
-const vtexRoles: Record<string, string> = {
-  buyer: "Buyer (4)",
-  approver: "Order Approver (2)",
-  "org-admin": "Organizational Unit Admin (1)",
-};
-
 export default async function OrganizationPage() {
-  const s = await getSession();
-  if (!s) redirect("/login");
-  const orgId = s.buyer?.organizationId ?? s.user.organizationId;
-  const org = world().organizations.find((o) => o.id === orgId);
-  if (!org) redirect("/assisted");
-  const contract = world().contracts.find((c) => c.id === org.contractId)!;
-  const priceList = world().priceLists.find((p) => p.id === contract.priceListId)!;
-  const units = world().orgUnits.filter((u) => u.organizationId === org.id);
-  const hq = units.find((u) => !u.parentId)!;
-  const members = world().users.filter((u) => u.organizationId === org.id);
-  const rep = world().users.find((u) => u.id === org.salesRepId);
-  const live = await getData().listPlatformOrgUnits();
+  const header = (
+    <PageHeader
+      capability="Capability 1 · Onboard the organization"
+      title="Organization"
+      subtitle="Units, users and roles, cost centers, addresses, contract, budgets and buying policies, as set up in the VTEX admin."
+    />
+  );
+  const g = await b2bGate("your organization");
+  if (!g.ok) return <div data-capability="01">{header}{g.view}</div>;
+  const { session, bff } = g;
+  const orgId = session.me.organization?.id ?? session.me.actingAs?.organizationId;
+  if (!orgId) return <div data-capability="01">{header}<Empty>Your user is not in a buyer organization.</Empty></div>;
+
+  const org = await read(() => bff.getOrganization(orgId));
+  if (org.data === null) return <div data-capability="01">{header}<BffProblem message={org.error ?? ""} /></div>;
+  const units = org.data.units;
+  const [users, costCenters, addresses, roles, contract, budgets, policies] = await Promise.all([
+    read(() => Promise.all(units.map(async (u) => ({ unit: u, users: await bff.listUnitUsers(u.id) })))),
+    read(() => Promise.all(units.map(async (u) => ({ unit: u, items: await bff.listCostCenters(u.id) })))),
+    read(() => Promise.all(units.map(async (u) => ({ unit: u, items: await bff.listAddresses(u.id) })))),
+    read(() => bff.listRoles()),
+    read(() => bff.getContract(org.data.contractId)),
+    read(() => Promise.all(units.map(async (u) => ({ unit: u, items: await bff.listBudgets(u.id) })))),
+    read(() => Promise.all(units.map(async (u) => ({ unit: u, items: await bff.listBuyingPolicies(u.id) })))),
+  ]);
 
   return (
     <div data-capability="01">
       <PageHeader
         capability="Capability 1 · Onboard the organization"
-        title={org.name}
-        subtitle={<>Buyer organization with {units.length} organization units. Account rep: {rep?.name}.</>}
+        title={org.data.name}
+        subtitle={<>Customer class <strong>{org.data.customerClass || "—"}</strong> · {units.length} organization units.</>}
       />
       <div className="grid gap-4 lg:grid-cols-3">
         <Card id="contract" title="Contract" className="lg:col-span-1">
-          <dl className="grid grid-cols-[8rem_1fr] gap-y-1.5 text-sm">
-            <dt className="text-slate-500">Contract</dt><dd>{contract.name}</dd>
-            <dt className="text-slate-500">Price list</dt><dd>{priceList.name}</dd>
-            <dt className="text-slate-500">Collections</dt>
-            <dd className="flex flex-wrap gap-1">{contract.collections.map((c) => <Badge key={c}>{c}</Badge>)}</dd>
-            <dt className="text-slate-500">Payment terms</dt><dd>{contract.paymentTerms.join(", ")}</dd>
-            <dt className="text-slate-500">Trade policy</dt><dd>{contract.tradePolicy}</dd>
-          </dl>
-          <p className="mt-3 text-xs text-slate-500">
-            In VTEX this is a B2B contract (Master Data CL entity) linked to the root unit through the <code>contractIds</code> scope.
-          </p>
+          {contract.data === null ? <BffProblem message={contract.error ?? ""} /> : (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+              <dt className="text-[var(--tw-muted)]">Name</dt><dd>{contract.data.corporateName}</dd>
+              <dt className="text-[var(--tw-muted)]">Price table</dt><dd>{contract.data.priceTable || "—"}</dd>
+              <dt className="text-[var(--tw-muted)]">Trade policy</dt><dd>{contract.data.tradePolicy}</dd>
+              <dt className="text-[var(--tw-muted)]">Payment</dt><dd>{[...contract.data.paymentMethods, ...contract.data.paymentTerms].join(", ") || "—"}</dd>
+              <dt className="text-[var(--tw-muted)]">Credit limit</dt><dd>{usd(contract.data.creditLimitCents)}</dd>
+              <dt className="text-[var(--tw-muted)]">Collections</dt><dd>{contract.data.collections.join(", ") || "All"}</dd>
+            </dl>
+          )}
         </Card>
-
-        <Card id="units" title="Organization units and cost centers" className="lg:col-span-2">
-          <div className="overflow-x-auto">
-            <table className="dense w-full text-sm">
-              <thead>
-                <tr><th>Unit</th><th>Address</th><th>Cost centers</th><th className="num">Approval limit</th><th className="num">Discount limit</th><th>Ships from</th></tr>
-              </thead>
+        <Card id="units" title="Organization units" className="lg:col-span-2">
+          <table className="dense w-full">
+            <thead><tr><th>Unit</th><th>Type</th><th>Path</th><th>Cost centers</th><th>Addresses</th></tr></thead>
+            <tbody>
+              {units.map((u) => (
+                <tr key={u.id}>
+                  <td className="font-semibold">{u.name}</td>
+                  <td>{u.type}</td>
+                  <td className="text-xs">{u.path.join(" / ")}</td>
+                  <td className="text-xs">{costCenters.data?.find((c) => c.unit.id === u.id)?.items.map((c) => `${c.code} ${c.name}`).join(", ") || "—"}</td>
+                  <td className="text-xs">{addresses.data?.find((a) => a.unit.id === u.id)?.items.map((a) => `${a.street}, ${a.city}, ${a.state} ${a.zip}`).join("; ") || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {costCenters.data === null ? <BffProblem message={costCenters.error ?? ""} /> : null}
+        </Card>
+        <Card id="members" title="Users and roles" className="lg:col-span-3">
+          {users.data === null ? <BffProblem message={users.error ?? ""} /> : (
+            <table className="dense w-full">
+              <thead><tr><th>Name</th><th>Email</th><th>Unit</th><th>Roles</th></tr></thead>
               <tbody>
-                {[hq, ...units.filter((u) => u.parentId === hq.id)].map((u) => (
-                  <tr key={u.id}>
-                    <td className={u.parentId ? "pl-6" : ""}>
-                      {u.parentId ? <span aria-hidden="true" className="text-slate-400">└ </span> : null}
-                      <span className="font-medium">{u.name}</span> <Badge tone={u.kind === "HQ" ? "tide" : "gray"}>{u.kind}</Badge>
-                    </td>
-                    <td>{u.address.street}<br />{u.address.city}, {u.address.state} {u.address.zip}</td>
-                    <td>{u.costCenters.map((c) => <div key={c.id}><code className="text-xs">{c.code}</code> {c.name}</div>)}</td>
-                    <td className="num">{formatUsd(u.approvalLimit)}</td>
-                    <td className="num">{u.discountLimitPct}%</td>
-                    <td>{dcForUnit(u)?.dc.name ?? "n/a"}</td>
+                {users.data.flatMap(({ unit, users: list }) => list.map((u) => (
+                  <tr key={`${unit.id}-${u.id}`}>
+                    <td className="font-semibold">{u.name}</td>
+                    <td>{u.email}</td>
+                    <td>{unit.name}</td>
+                    <td><span className="flex flex-wrap gap-1">{u.roles.map((r) => <Badge key={r} tone="tide">{r}</Badge>)}</span></td>
                   </tr>
-                ))}
+                )))}
               </tbody>
             </table>
-          </div>
+          )}
         </Card>
-
-        <Card id="members" title="Members and roles" className="lg:col-span-3">
-          <div className="overflow-x-auto">
-            <table className="dense w-full text-sm">
-              <thead><tr><th>Name</th><th>Email</th><th>Title</th><th>Unit</th><th>Storefront roles (VTEX role ID)</th></tr></thead>
+        <Card title="Storefront roles" className="lg:col-span-1">
+          {roles.data === null ? <BffProblem message={roles.error ?? ""} /> : (
+            <ul className="space-y-1">{roles.data.map((r) => <li key={r.id}><strong>{r.name}</strong> <span className="text-xs text-[var(--tw-muted)]">({r.resources.length} permissions)</span></li>)}</ul>
+          )}
+        </Card>
+        <Card id="budgets" title="Budgets" className="lg:col-span-1">
+          {budgets.data === null ? <BffProblem message={budgets.error ?? ""} /> : (
+            <table className="dense w-full">
+              <thead><tr><th>Budget</th><th className="num">Remaining</th><th>Ends</th></tr></thead>
               <tbody>
-                {members.map((m) => (
-                  <tr key={m.id}>
-                    <td className="font-medium">{m.name}</td>
-                    <td>{m.email}</td>
-                    <td>{m.title}</td>
-                    <td>{units.find((u) => u.id === m.orgUnitId)?.name}</td>
-                    <td className="flex flex-wrap gap-1">{m.roles.map((r) => <Badge key={r}>{vtexRoles[r] ?? r}</Badge>)}</td>
-                  </tr>
-                ))}
+                {budgets.data.flatMap(({ unit, items }) => items.map((b) => (
+                  <tr key={`${unit.id}-${b.id}`}><td>{b.name}<div className="text-xs text-[var(--tw-muted)]">{unit.name}</div></td><td className="num">{usd(b.remainingCents)} of {usd(b.amountCents)}</td><td>{formatDate(b.endDate)}</td></tr>
+                )))}
               </tbody>
             </table>
-          </div>
-          <p className="mt-3 text-xs text-slate-500">
-            Onboarding in VTEX: create units (Organization Units API), create storefront world().users (Authenticator), add them to units, and
-            assign storefront roles (Storefront Roles API). The demo only reads; see docs/VTEX_APIS.md.
-          </p>
+          )}
         </Card>
-
-        {live.units || live.error ? (
-          <Card title="Organization units in the VTEX account" className="lg:col-span-3">
-            {live.units?.length ? (
-              <ul className="text-sm">{live.units.map((u) => <li key={u.id}>{u.name} <span className="text-slate-500">({u.id})</span></li>)}</ul>
-            ) : (
-              <p className="text-sm text-slate-600">No units returned.</p>
-            )}
-            <SourceNote source={live.source} error={live.error} />
-          </Card>
-        ) : null}
+        <Card id="policies" title="Buying policies" className="lg:col-span-1">
+          {policies.data === null ? <BffProblem message={policies.error ?? ""} /> : (
+            <ul className="space-y-2">
+              {policies.data.flatMap(({ unit, items }) => items.map((p) => (
+                <li key={`${unit.id}-${p.id}`}>
+                  <strong>{p.name}</strong> <Badge tone={p.effect === "deny" ? "red" : p.effect === "bypass" ? "green" : "amber"}>{p.effect}</Badge>
+                  <code className="mt-0.5 block text-xs text-[var(--tw-muted)]">{p.expression}</code>
+                </li>
+              )))}
+            </ul>
+          )}
+        </Card>
       </div>
     </div>
   );
