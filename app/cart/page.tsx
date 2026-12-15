@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { checkout, clearCart, createQuote, saveCart, updateCartLine } from "@/app/actions";
-import { Alert, Badge, Card, PageHeader, btn, input } from "@/components/ui";
+import { Alert, Badge, Card, PageHeader, btn, input } from "@/components/account/ui";
 import { deliveryView, openBalance, priceCart, quotaViolations } from "@/lib/commerce";
 import { demo } from "@/lib/data/demo-store";
 import { evaluateApproval } from "@/lib/domain/approval";

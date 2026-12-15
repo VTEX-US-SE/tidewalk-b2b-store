@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { reorder } from "@/app/actions";
 import { QuickOrderForm } from "@/components/QuickOrderForm";
-import { Card, OrderStatusBadge, PageHeader, btn } from "@/components/ui";
+import { Card, OrderStatusBadge, PageHeader, btn } from "@/components/account/ui";
 import { visibleOrders } from "@/lib/commerce";
 import { formatDate, formatUsd } from "@/lib/format";
 import { getSession } from "@/lib/session";

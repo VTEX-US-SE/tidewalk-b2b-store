@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Badge, Card, PageHeader, SourceNote } from "@/components/ui";
+import { Badge, Card, PageHeader, SourceNote } from "@/components/account/ui";
 import { dcForUnit } from "@/lib/commerce";
 import { getData } from "@/lib/data";
 import { formatUsd } from "@/lib/format";

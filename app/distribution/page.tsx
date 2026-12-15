@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Badge, Card, PageHeader, btn, input } from "@/components/ui";
+import { Badge, Card, PageHeader, btn, input } from "@/components/account/ui";
 import { dcForUnit } from "@/lib/commerce";
 import { WEST_STATES, routeToDc } from "@/lib/domain/distribution";
 import { world } from "@/lib/mock/world";

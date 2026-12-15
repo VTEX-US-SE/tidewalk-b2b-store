@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Badge, PageHeader } from "@/components/ui";
+import { Badge, PageHeader } from "@/components/account/ui";
 import { quotaFor } from "@/lib/commerce";
 import { demo } from "@/lib/data/demo-store";
 import { catalogProducts } from "@/lib/mock/catalog";

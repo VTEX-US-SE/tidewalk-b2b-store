@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Card, PageHeader, QuoteStatusBadge } from "@/components/ui";
+import { Card, PageHeader, QuoteStatusBadge } from "@/components/account/ui";
 import { buyerContextForQuote } from "@/lib/quote-pricing";
 import { visibleQuotes } from "@/lib/quotes";
 import { formatDate, formatUsd } from "@/lib/format";

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { reorder } from "@/app/actions";
-import { Card, OrderStatusBadge, PageHeader, SourceNote, btn } from "@/components/ui";
+import { Card, OrderStatusBadge, PageHeader, SourceNote, btn } from "@/components/account/ui";
 import { visibleOrders } from "@/lib/commerce";
 import { getData } from "@/lib/data";
 import type { OrderStatus } from "@/lib/domain/types";

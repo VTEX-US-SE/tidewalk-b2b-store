@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { acceptQuote, addQuoteNote, counterQuote, declineQuote, requestChanges, submitQuote } from "@/app/actions";
-import { Alert, Badge, Card, PageHeader, QuoteStatusBadge, btn, input } from "@/components/ui";
+import { Alert, Badge, Card, PageHeader, QuoteStatusBadge, btn, input } from "@/components/account/ui";
 import { evaluateApproval } from "@/lib/domain/approval";
 import { formatDateTime, formatUsd } from "@/lib/format";
 import { world } from "@/lib/mock/world";

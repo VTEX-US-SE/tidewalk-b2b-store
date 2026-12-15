@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { startImpersonation } from "@/app/actions";
-import { Alert, Badge, Card, PageHeader, QuoteStatusBadge, btn } from "@/components/ui";
+import { Alert, Badge, Card, PageHeader, QuoteStatusBadge, btn } from "@/components/account/ui";
 import { openBalance, quotaFor, visibleOrders } from "@/lib/commerce";
 import { formatDate, formatUsd } from "@/lib/format";
 import { world } from "@/lib/mock/world";

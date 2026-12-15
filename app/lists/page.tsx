@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { deleteSavedCart, loadSavedCart, toggleWishlist } from "@/app/actions";
-import { Alert, Card, PageHeader, Stars, btn } from "@/components/ui";
+import { Alert, Card, PageHeader, Stars, btn } from "@/components/account/ui";
 import { catalogQuery, priceCart } from "@/lib/commerce";
 import { getData } from "@/lib/data";
 import { demo } from "@/lib/data/demo-store";

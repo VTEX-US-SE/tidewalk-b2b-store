@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { decideOrder } from "@/app/actions";
-import { Alert, Card, OrderStatusBadge, PageHeader, btn, input } from "@/components/ui";
+import { Alert, Card, OrderStatusBadge, PageHeader, btn, input } from "@/components/account/ui";
 import { approvalQueue, approverRoleOf } from "@/lib/commerce";
 import { demo } from "@/lib/data/demo-store";
 import { formatDateTime, formatUsd } from "@/lib/format";
