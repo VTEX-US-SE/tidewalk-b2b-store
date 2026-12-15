@@ -18,8 +18,9 @@ export function daysUntil(date: Date, now = new Date()): number {
  * pre-season order window with its deadline and days left (capability 08,
  * new styles are allocated per sales rep).
  */
-export function PreSeasonHero({ image, deadline, days, newCount, quotaNote }: {
+export function PreSeasonHero({ image, mobileImage, deadline, days, newCount, quotaNote }: {
   image?: string;
+  mobileImage?: string;
   deadline: Date;
   days: number;
   newCount: number;
@@ -39,9 +40,9 @@ export function PreSeasonHero({ image, deadline, days, newCount, quotaNote }: {
         }
         ctas={[
           { label: "Book new styles", href: "/catalog?new=1" },
-          { label: "Request a quote", href: "/quotes" },
+          { label: "Request a quote", href: "/quotes", variant: "dark" },
         ]}
-        image={image ? { src: image, alt: "Tidewalk pre-season collection" } : undefined}
+        image={image ? { src: image, alt: "Tidewalk pre-season collection", mobileSrc: mobileImage } : undefined}
         fallbackColor="#5b3a2e"
         height={640}
         mobileHeight={520}

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountDashboard } from "@/components/b2b/AccountDashboard";
+import { B2bAccountBar, accountLinks } from "@/components/b2b/B2bAccountBar";
+import { pendingApprovalsFor } from "@/components/Header";
 import { B2bProductTile } from "@/components/b2b/B2bProductTile";
 import { localBanners, pickBanner } from "@/components/b2b/banners";
 import { DepartmentTiles, PreSeasonHero, VolumePromo, daysUntil, preseasonDeadline, type DepartmentTile } from "@/components/b2b/HomeBlocks";
@@ -40,7 +42,14 @@ export default async function Home() {
   const orders = visibleOrders(s);
   const ctx = s.context;
 
-  if (!ctx) return <InternalHome name={s.user.name} title={s.user.title} canSell={s.can.sell} quotes={quotes} orders={orders} />;
+  if (!ctx) {
+    return (
+      <>
+        <B2bAccountBar s={s} links={accountLinks(s, pendingApprovalsFor(s))} />
+        <InternalHome name={s.user.name} title={s.user.title} canSell={s.can.sell} quotes={quotes} orders={orders} />
+      </>
+    );
+  }
 
   const rep = repForOrganization(ctx.organization.id);
   const delivery = deliveryView(ctx.unit);
@@ -54,7 +63,9 @@ export default async function Home() {
 
   const deadline = preseasonDeadline();
   const banners = localBanners();
-  const hero = pickBanner(banners, [/hero|holiday|main|home-?1/i]);
+  const hero = pickBanner(banners, [/glitter_d|hero.*(desk|_d)|video-hero/i]);
+  const heroMobile = pickBanner(banners, [/glitter_m|hero.*(mob|_m)/i]);
+  const bannerFor = (re: RegExp) => banners.find((b) => re.test(b.src))?.src;
   const anchor = bestSellers[0] ?? products[0];
   const quotaTotals = rep
     ? fresh.map((p) => quotaFor(rep.id, p.id)).filter((q): q is NonNullable<typeof q> => Boolean(q))
@@ -66,13 +77,14 @@ export default async function Home() {
   const tiles: DepartmentTile[] = [
     ...DEPARTMENTS.map((d) => {
       const inDept = products.filter((p) => p.department === d);
-      return { label: d, href: `/catalog?dept=${d}`, image: imageOf(inDept[0] ?? anchor), count: inDept.length };
+      const local = d === "Women" ? bannerFor(/women/i) : d === "Men" ? bannerFor(/(^|[^o])men/i) : undefined;
+      return { label: d, href: `/catalog?dept=${d}`, image: local ?? imageOf(inDept[0] ?? anchor), count: inDept.length };
     }),
     (() => {
       const acc = products.filter((p) => p.category === "Accessories" || p.category === "Swimwear");
       return { label: "Swim & accessories", href: "/catalog?category=Accessories", image: imageOf(acc[0] ?? anchor), count: acc.length };
     })(),
-    { label: "New releases", href: "/catalog?new=1", image: imageOf(fresh[0] ?? anchor), count: fresh.length },
+    { label: "New releases", href: "/catalog?new=1", image: bannerFor(/custo/i) ?? imageOf(fresh[0] ?? anchor), count: fresh.length },
   ].filter((t) => t.count > 0).slice(0, 4);
 
   const tileFor = (p: Product) => (
@@ -90,6 +102,17 @@ export default async function Home() {
 
   return (
     <div>
+      <PreSeasonHero
+        image={hero?.src}
+        mobileImage={heroMobile?.src}
+        deadline={deadline}
+        days={daysUntil(deadline)}
+        newCount={fresh.length}
+        quotaNote={quotaNote}
+      />
+
+      <B2bAccountBar s={s} links={accountLinks(s, pendingApprovalsFor(s))} />
+
       <AccountDashboard
         orgName={ctx.organization.name}
         profile={ctx.organization.profile}
@@ -110,16 +133,6 @@ export default async function Home() {
         rep={rep}
       />
 
-      <div className="mt-4">
-        <PreSeasonHero
-          image={hero?.src}
-          deadline={deadline}
-          days={daysUntil(deadline)}
-          newCount={fresh.length}
-          quotaNote={quotaNote}
-        />
-      </div>
-
       <DepartmentTiles tiles={tiles} />
 
       {fresh.length ? (
@@ -139,7 +152,7 @@ export default async function Home() {
         <VolumePromo
           tiers={tiersOf(anchor, ctx.priceList.id)}
           casePack={anchor.casePack}
-          image={pickBanner(banners, [/summer|editorial|promo|home-?2/i], 1)?.src ?? imageOf(anchor)}
+          image={bannerFor(/under50|gift|summer|editorial/i) ?? imageOf(anchor)}
           priceListName={ctx.priceList.name}
         />
       ) : null}
