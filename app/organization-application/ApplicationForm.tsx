@@ -26,6 +26,8 @@ const FIELDS: { name: string; label: string; required?: boolean; half?: boolean;
 const ERRORS: Record<string, string> = {
   ALREADY_REGISTERED: "An account with this email already exists. Sign in or contact your Tidewalk rep.",
   CONTRACT_FAILED: "We couldn't submit your application right now. Please try again in a few minutes.",
+  // Store configuration problem (app key permissions): retrying will not help.
+  NOT_AUTHORIZED: "Online applications are temporarily unavailable. Please contact your Tidewalk rep to apply.",
 };
 
 export function ApplicationForm() {

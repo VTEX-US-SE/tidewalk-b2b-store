@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildHostedCheckoutUrl, hostedCheckoutUrlSafe } from "./checkout-url";
 import { orderFormIdFromCookies } from "./clients/checkout";
@@ -12,7 +12,9 @@ import {
   rewriteSetCookie,
 } from "./cookies";
 import { mapCart, mapQuote, toCents } from "./mappers";
-import { normalizeProspect, validateProspect } from "./prospects";
+import { restRange } from "./clients/master-data";
+import { __resetVtexConfig } from "./config";
+import { normalizeProspect, registerProspect, validateProspect } from "./prospects";
 import { canRead, canWrite, sanitizeItems, sanitizeName, type SavedCartDocument } from "./saved-carts";
 
 const OFID = "a".repeat(32);
@@ -113,6 +115,115 @@ describe("prospect validation", () => {
   it("flags invalid fields", () => {
     const bad = validateProspect(normalizeProspect({ ...valid, email: "x", state: "Texas", postalCode: "1", document: "abc", city: "" }));
     expect(bad.sort()).toEqual(["city", "document", "email", "postalCode", "state"]);
+  });
+});
+
+describe("Master Data REST-Range", () => {
+  it("never sends an empty or oversized range", () => {
+    expect(restRange(0, 0)).toBe("resources=0-1");
+    expect(restRange(0, 1)).toBe("resources=0-1");
+    expect(restRange()).toBe("resources=0-99");
+    expect(restRange(0, 500)).toBe("resources=0-100");
+    expect(restRange(10, 5)).toBe("resources=10-11");
+  });
+});
+
+describe("registerProspect", () => {
+  // The application that failed in production with CONTRACT_FAILED (fake email domain).
+  const input = {
+    corporateName: "neo flip flop",
+    tradeName: "neoflipflop55454",
+    document: "124567765",
+    phone: "5544554455",
+    firstName: "Noe",
+    lastName: "Eustaquio",
+    email: "noe+neoflipflop@example.test",
+    street: "sesame",
+    number: "1",
+    complement: "",
+    city: "NY",
+    state: "NY",
+    postalCode: "10001",
+  };
+  type Call = { url: URL; method: string; headers: Record<string, string>; body: unknown };
+
+  function mockVtex(respond: (c: Call) => { status: number; body: unknown }) {
+    process.env.VTEX_ACCOUNT = "seglobal4";
+    process.env.VTEX_APP_KEY = "test-key";
+    process.env.VTEX_APP_TOKEN = "test-token";
+    __resetVtexConfig();
+    const calls: Call[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        const call = {
+          url: new URL(url),
+          method: init.method ?? "GET",
+          headers: init.headers as Record<string, string>,
+          body: init.body ? JSON.parse(String(init.body)) : undefined,
+        };
+        calls.push(call);
+        const r = respond(call);
+        return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } });
+      }),
+    );
+    return calls;
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("normalizes a 9-digit EIN to XX-XXXXXXX", () => {
+    expect(normalizeProspect(input).document).toBe("12-4567765");
+    expect(validateProspect(normalizeProspect(input))).toEqual([]);
+  });
+
+  it("creates contract, address and organization unit with a valid REST-Range", async () => {
+    const calls = mockVtex(({ url, method }) => {
+      if (url.pathname.endsWith("/CL/search")) return { status: 200, body: [] };
+      if (method === "POST" && url.pathname.endsWith("/CL/documents")) return { status: 201, body: { DocumentId: "cl-1" } };
+      if (method === "POST" && url.pathname.endsWith("/AD/documents")) return { status: 201, body: { DocumentId: "ad-1" } };
+      if (url.pathname === "/api/organization-units/v1") return { status: 201, body: { id: "ou-1" } };
+      return { status: 200, body: {} };
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(registerProspect(input)).resolves.toEqual({ success: true, contractId: "cl-1", errorCode: null });
+    expect(calls[0].headers["REST-Range"]).toBe("resources=0-1");
+    expect(calls[1].body).toMatchObject({
+      document: "12-4567765",
+      corporateDocument: "12-4567765",
+      documentType: "EIN",
+      isCorporate: true,
+      prospectWorkflow: "PENDING",
+      approved: false,
+      isActive: false,
+    });
+    expect(calls[4].url.pathname).toBe("/api/organization-units/v1/ou-1/scopes/contractIds");
+    expect(calls[4].body).toEqual({ ids: ["cl-1"] });
+  });
+
+  it("reports NOT_AUTHORIZED and logs the VTEX status when the app key is refused", async () => {
+    mockVtex(({ url, method }) =>
+      url.pathname.endsWith("/CL/search")
+        ? { status: 200, body: [] }
+        : method === "POST"
+          ? { status: 403, body: { Message: "Access denied for noe@example.test" } }
+          : { status: 200, body: {} },
+    );
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(registerProspect(input)).resolves.toEqual({ success: false, contractId: null, errorCode: "NOT_AUTHORIZED" });
+    const logged = log.mock.calls.map((c) => c.join(" ")).join("\n");
+    expect(logged).toContain("CL create failed: status 403: Access denied for <email>");
+    expect(logged).not.toContain("test-token");
+  });
+
+  it("keeps CONTRACT_FAILED for other VTEX errors", async () => {
+    mockVtex(() => ({ status: 400, body: { Message: "O range está inválido." } }));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(registerProspect(input)).resolves.toMatchObject({ success: false, errorCode: "CONTRACT_FAILED" });
   });
 });
 

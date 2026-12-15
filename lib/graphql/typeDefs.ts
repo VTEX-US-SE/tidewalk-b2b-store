@@ -441,7 +441,8 @@ export const thirdPartyTypeDefs = /* GraphQL */ `
     success: Boolean!
     contractId: String
     """
-    VALIDATION, ALREADY_REGISTERED or CONTRACT_FAILED when success is false.
+    VALIDATION, ALREADY_REGISTERED, NOT_AUTHORIZED (the store's app key lacks a
+    VTEX permission) or CONTRACT_FAILED when success is false.
     ADDRESS_FAILED or ORGANIZATION_UNIT_FAILED when the contract exists but a
     follow-up record could not be created (the sales team completes it before approval).
     """

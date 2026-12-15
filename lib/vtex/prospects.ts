@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createdId, masterData } from "./clients/master-data";
-import { vtexFetch } from "./fetch";
+import { VtexHttpError, vtexFetch } from "./fetch";
 
 // "Request to buy": a company applies to become a buyer organization.
 // Follows https://developers.vtex.com/docs/guides/b2b-prospect-management and
@@ -37,6 +37,8 @@ export interface ProspectInput {
 export type ProspectErrorCode =
   | "VALIDATION"
   | "ALREADY_REGISTERED"
+  /** The store's app key lacks a License Manager resource for a required call (VTEX 401/403). */
+  | "NOT_AUTHORIZED"
   | "CONTRACT_FAILED"
   | "ADDRESS_FAILED"
   | "ORGANIZATION_UNIT_FAILED";
@@ -58,11 +60,39 @@ const EIN = /^\d{2}-?\d{7}$/;
 
 const clean = (v: string | null | undefined) => (v ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, MAX);
 
+/** "124567765" / "12 4567765" -> "12-4567765" (the format seglobal4 contracts use). Anything else is left for validation. */
+function normalizeEin(v: string): string {
+  const digits = v.replace(/\D/g, "");
+  return digits.length === 9 && /^[\d\s-]+$/.test(v) ? `${digits.slice(0, 2)}-${digits.slice(2)}` : v;
+}
+
+/**
+ * Status and VTEX message of a failed call, for server logs. VTEX error bodies
+ * carry `Message`/`message`; emails are redacted and credentials never appear there.
+ */
+function describeFailure(err: unknown): string {
+  if (err instanceof VtexHttpError) {
+    const b = err.body as { Message?: unknown; message?: unknown; error?: { message?: unknown } } | string | null;
+    const raw =
+      typeof b === "string" ? b : (b?.Message ?? b?.message ?? b?.error?.message ?? (b ? JSON.stringify(b) : ""));
+    const msg = String(raw ?? "")
+      .replace(/[^\s@"]+@[^\s@"]+/g, "<email>")
+      .slice(0, 300);
+    return `status ${err.status}${msg ? `: ${msg}` : ""}`;
+  }
+  return (err as Error)?.message ?? String(err);
+}
+
+/** 401/403 from VTEX means a missing app-key permission, not a transient failure. */
+function failureCode(err: unknown, fallback: ProspectErrorCode): ProspectErrorCode {
+  return err instanceof VtexHttpError && (err.status === 401 || err.status === 403) ? "NOT_AUTHORIZED" : fallback;
+}
+
 export function normalizeProspect(input: ProspectInput) {
   return {
     corporateName: clean(input.corporateName),
     tradeName: clean(input.tradeName),
-    document: clean(input.document),
+    document: normalizeEin(clean(input.document)),
     firstName: clean(input.firstName),
     lastName: clean(input.lastName),
     email: clean(input.email).toLowerCase(),
@@ -104,7 +134,8 @@ async function contractExists(email: string): Promise<boolean> {
   const res = await masterData.search<{ id: string }>("CL", {
     where: `email="${email.replace(/["\\]/g, "")}"`,
     fields: ["id"],
-    to: 0,
+    // One result is enough; Master Data rejects an empty range ("resources=0-0") with 400.
+    to: 1,
   });
   return res.length > 0;
 }
@@ -119,11 +150,12 @@ export async function registerProspect(input: ProspectInput): Promise<RegisterPr
     // reveal which (avoids account enumeration beyond "already registered").
     if (await contractExists(data.email)) return { success: false, contractId: null, errorCode: "ALREADY_REGISTERED" };
   } catch (err) {
-    console.error("[prospect] CL search failed", (err as Error).message);
-    return { success: false, contractId: null, errorCode: "CONTRACT_FAILED" };
+    console.error("[prospect] CL search failed:", describeFailure(err));
+    return { success: false, contractId: null, errorCode: failureCode(err, "CONTRACT_FAILED") };
   }
 
   let contractId: string | null = null;
+  let contractError: ProspectErrorCode = "CONTRACT_FAILED";
   try {
     contractId = createdId(
       await masterData.create("CL", {
@@ -133,6 +165,8 @@ export async function registerProspect(input: ProspectInput): Promise<RegisterPr
         corporateName: data.corporateName,
         ...(data.tradeName && { tradeName: data.tradeName }),
         document: data.document,
+        // Existing seglobal4 contracts (and the Admin "Company reg. no." column) use corporateDocument.
+        corporateDocument: data.document,
         documentType: "EIN",
         isCorporate: true,
         ...(data.phone && { phone: data.phone }),
@@ -142,9 +176,10 @@ export async function registerProspect(input: ProspectInput): Promise<RegisterPr
       }),
     );
   } catch (err) {
-    console.error("[prospect] CL create failed", (err as Error).message);
+    console.error("[prospect] CL create failed:", describeFailure(err));
+    contractError = failureCode(err, "CONTRACT_FAILED");
   }
-  if (!contractId) return { success: false, contractId: null, errorCode: "CONTRACT_FAILED" };
+  if (!contractId) return { success: false, contractId: null, errorCode: contractError };
 
   try {
     await masterData.create("AD", {
@@ -162,7 +197,7 @@ export async function registerProspect(input: ProspectInput): Promise<RegisterPr
       isActive: true,
     });
   } catch (err) {
-    console.error("[prospect] AD create failed", (err as Error).message, { contractId });
+    console.error("[prospect] AD create failed:", describeFailure(err), { contractId });
     return { success: true, contractId, errorCode: "ADDRESS_FAILED" };
   }
 
@@ -184,7 +219,7 @@ export async function registerProspect(input: ProspectInput): Promise<RegisterPr
       auth: { kind: "appKey" },
     });
   } catch (err) {
-    console.error("[prospect] organization unit failed", (err as Error).message, { contractId });
+    console.error("[prospect] organization unit failed:", describeFailure(err), { contractId });
     return { success: true, contractId, errorCode: "ORGANIZATION_UNIT_FAILED" };
   }
 

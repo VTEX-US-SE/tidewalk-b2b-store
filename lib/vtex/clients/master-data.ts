@@ -21,6 +21,17 @@ export function createdId(res: MdCreateResult | null | undefined): string | null
   return res?.DocumentId ?? res?.documentId ?? res?.Id ?? res?.id ?? null;
 }
 
+/**
+ * `REST-Range` header for Master Data search. VTEX rejects an empty range
+ * (`resources=0-0` -> 400 "O range está inválido") and ranges wider than 100,
+ * so the end is clamped to `from + 1 .. from + 100`.
+ */
+export function restRange(from = 0, to = 99): string {
+  const start = Math.max(0, Math.floor(from));
+  const end = Math.min(start + 100, Math.max(start + 1, Math.floor(to)));
+  return `resources=${start}-${end}`;
+}
+
 export const masterData = {
   search: <T>(
     entity: string,
@@ -35,7 +46,7 @@ export const masterData = {
         _schema: params.schema,
         _sort: params.sort,
       },
-      headers: { "REST-Range": `resources=${params.from ?? 0}-${params.to ?? 99}` },
+      headers: { "REST-Range": restRange(params.from, params.to) },
       auth: { kind: "appKey" },
     }),
   get: <T>(entity: string, id: string, fields: string[], schema?: string) =>
