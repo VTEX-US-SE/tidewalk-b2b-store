@@ -34,7 +34,7 @@ export function PreSeasonHero({ image, mobileImage, deadline, days, newCount, qu
         headline="Pre-season order"
         sub={
           <>
-            Book next season&apos;s styles at pre-season prices. {newCount} new styles ship first to accounts that order by the deadline.
+            Book next season&apos;s styles at pre-season prices.{newCount ? ` ${newCount} new styles ship first to accounts that order by the deadline.` : " New styles ship first to accounts that order by the deadline."}
             {quotaNote ? <><br />{quotaNote}</> : null}
           </>
         }

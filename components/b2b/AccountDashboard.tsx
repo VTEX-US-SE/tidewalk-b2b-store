@@ -31,7 +31,6 @@ export function AccountDashboard({ v, d }: { v: Viewer; d: DashboardView }) {
             {ctx?.organization.name || (s ? `Welcome, ${s.user.name.split(" ")[0]}` : "Your wholesale account")}
           </h1>
           {s?.isImpersonating ? <p className="mt-1 text-[13px]" style={{ color: "var(--tw-red-dark)" }}>You are ordering on behalf of {ctx?.organization.name}.</p> : null}
-          {!s ? <div className="mt-1"><ConnectNote state={st} what="your account, prices and orders" /></div> : null}
         </div>
         <div className="flex flex-wrap gap-2 text-[13px]">
           {s?.can.sell && !ctx ? <Button href="/assisted" variant="dark">Shop for a customer</Button> : <Button href="/catalog" variant="dark">Shop the catalog</Button>}
@@ -39,6 +38,11 @@ export function AccountDashboard({ v, d }: { v: Viewer; d: DashboardView }) {
         </div>
       </div>
 
+      {!s ? (
+        <div data-capability="01">
+          <ConnectNote state={st} what="your account: quick order, reorders, quotes, approvals, credit and allocations" compact={false} />
+        </div>
+      ) : (
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         <Panel title="Quick order" capability="04" className="lg:col-span-5"
           action={<Link href="/quick-order" className="underline underline-offset-2">CSV upload</Link>}>
@@ -138,6 +142,7 @@ export function AccountDashboard({ v, d }: { v: Viewer; d: DashboardView }) {
           )}
         </Panel>
       </div>
+      )}
     </section>
   );
 }
