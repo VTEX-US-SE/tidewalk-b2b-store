@@ -98,7 +98,8 @@ describe("order flows", () => {
   it("resolves quick-order SKUs within the contract and prices volume tiers (capabilities 3, 4)", async () => {
     const ctx = session("u-freshway-casey").context!;
     const { skuId, productId } = visibleSku("u-freshway-casey");
-    expect((await resolveSku(ctx, skuId))?.productId ?? (await resolveSku(ctx, skuId))).toBeTruthy();
+    expect((await resolveSku(ctx, skuId)).product?.id).toBe(productId);
+    expect((await resolveSku(ctx, "NOPE-1")).error).toBe("Unknown SKU");
     const one = await priceCart(ctx, [{ productId, skuId, quantity: 1 }]);
     const many = await priceCart(ctx, [{ productId, skuId, quantity: 144 }]);
     expect(many.lines[0].unitPrice).toBeLessThan(one.lines[0].unitPrice);

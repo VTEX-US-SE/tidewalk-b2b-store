@@ -111,8 +111,72 @@ export function buyerContext(buyer: User, unitId?: string): BuyerContext | null 
   return { organization, unit, contract, priceList };
 }
 
+/** Persona used when there is no session cookie, so every page renders without a sign-in gate. */
+export const DEFAULT_PERSONA_ID = "u-freshway-casey";
+
+export function defaultPersona(): User | null {
+  const users = world().users;
+  return users.find((u) => u.id === DEFAULT_PERSONA_ID) ?? users.find((u) => u.roles.includes("buyer") && !u.roles.includes("org-admin")) ?? null;
+}
+
+/** The signed-in persona, or the default buyer persona when no cookie is set. */
 export async function getSession(): Promise<Session | null> {
-  return sessionFor(await readSessionCookie());
+  const cookie = await readSessionCookie();
+  if (cookie && userById(cookie.userId)) return sessionFor(cookie);
+  const fallback = defaultPersona();
+  return fallback ? sessionFor({ userId: fallback.id }) : null;
+}
+
+export type PersonaGroup = "buyer" | "approver" | "org-manager" | "sales-rep" | "sales-admin";
+
+export interface Persona {
+  id: string;
+  name: string;
+  email: string;
+  group: PersonaGroup;
+  /** e.g. "Buyer" or "Sales Representative, Northeast (NY, NJ, MA, CT, PA)". */
+  title: string;
+  organizationName: string | null;
+  unitName: string | null;
+}
+
+export const PERSONA_GROUP_LABELS: Record<PersonaGroup, string> = {
+  buyer: "Buyers",
+  approver: "Approvers",
+  "org-manager": "Organization managers",
+  "sales-rep": "Sales reps",
+  "sales-admin": "Sales admin",
+};
+
+function groupOf(u: User): PersonaGroup {
+  if (u.roles.includes("ops")) return "sales-admin";
+  if (u.roles.includes("sales-rep")) return "sales-rep";
+  if (u.roles.includes("org-admin")) return "org-manager";
+  if (u.roles.includes("approver")) return "approver";
+  return "buyer";
+}
+
+/** Demo personas grouped by role, for the "Viewing as" switcher and the sign-in page. */
+export function demoPersonas(): { group: PersonaGroup; label: string; personas: Persona[] }[] {
+  const w = world();
+  const all: Persona[] = w.users.map((u) => ({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    group: groupOf(u),
+    title: u.title,
+    organizationName: w.organizations.find((o) => o.id === u.organizationId)?.name ?? null,
+    unitName: w.orgUnits.find((x) => x.id === u.orgUnitId)?.name ?? null,
+  }));
+  return (Object.keys(PERSONA_GROUP_LABELS) as PersonaGroup[])
+    .map((group) => ({ group, label: PERSONA_GROUP_LABELS[group], personas: all.filter((p) => p.group === group) }))
+    .filter((g) => g.personas.length);
+}
+
+/** Persona by email (case-insensitive), for the demo sign-in form. */
+export function personaByEmail(email: string): User | null {
+  const e = email.trim().toLowerCase();
+  return world().users.find((u) => u.email.toLowerCase() === e) ?? null;
 }
 
 /** Builds the session for a (verified) cookie payload. Pure: used by getSession and tests. */

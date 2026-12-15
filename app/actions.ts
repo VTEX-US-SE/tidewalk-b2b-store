@@ -7,7 +7,7 @@ import { pendingStep } from "@/lib/domain/approval";
 import { parseQuickOrder } from "@/lib/domain/quick-order";
 import type { CartLine } from "@/lib/domain/types";
 import { demo, nextId, resetDemo } from "@/lib/data/demo-store";
-import { clearSession, getSession, readSessionCookie, unitsFor, userById, writeSession } from "@/lib/session";
+import { clearSession, getSession, personaByEmail, readSessionCookie, unitsFor, userById, writeSession } from "@/lib/session";
 
 // All mutations below change the in-memory demo store only. Nothing is written to VTEX.
 
@@ -33,15 +33,51 @@ function mergeLines(base: CartLine[], add: CartLine[]): CartLine[] {
 
 /* ---------- session ---------- */
 
-export async function login(formData: FormData) {
-  const user = userById(String(formData.get("userId")));
-  if (!user) redirect("/login");
+/** Where a persona lands: reps choose a customer to act for, the sales admin sees approvals, buyers the home page. */
+function landingFor(roles: string[]) {
+  return roles.includes("sales-rep") ? "/assisted" : roles.includes("ops") ? "/approvals" : "/";
+}
+
+/**
+ * Switches the demo persona ("Viewing as" switcher). Accepts a user id or a form
+ * with `userId` (and optional `redirectTo`, a same-site path).
+ */
+export async function switchPersona(input: string | FormData) {
+  const userId = typeof input === "string" ? input : String(input.get("userId") ?? "");
+  const wanted = typeof input === "string" ? "" : String(input.get("redirectTo") ?? "");
+  const user = userById(userId);
+  if (!user) redirect("/login?error=unknown");
   await writeSession({ userId: user.id });
-  redirect(user.roles.includes("sales-rep") ? "/assisted" : user.roles.includes("ops") ? "/orders" : "/catalog");
+  revalidatePath("/", "layout");
+  redirect(user.roles.includes("sales-rep") || !wanted.startsWith("/") || wanted.startsWith("//") ? landingFor(user.roles) : wanted);
+}
+
+export type SignInState = { error?: string; email?: string };
+
+/**
+ * Sign-in form. Demo mode: the email picks the persona and any password is
+ * accepted (nothing is checked against VTEX). With BFF_URL set, this will call
+ * the BFF's auth endpoint (lib/bff/contract.ts) and keep only its session token
+ * in an httpOnly cookie; the front end never talks to VTEX ID directly.
+ */
+export async function signIn(_prev: SignInState, formData: FormData): Promise<SignInState> {
+  const email = String(formData.get("email") ?? "").trim();
+  if (!email) return { error: "Enter your email address.", email };
+  const user = personaByEmail(email);
+  if (!user) return { error: "We couldn't find an account with that email. Use one of the demo accounts below.", email };
+  await writeSession({ userId: user.id });
+  revalidatePath("/", "layout");
+  redirect(landingFor(user.roles));
+}
+
+/** @deprecated kept for old forms: same as switchPersona. */
+export async function login(formData: FormData) {
+  await switchPersona(formData);
 }
 
 export async function logout() {
   await clearSession();
+  revalidatePath("/", "layout");
   redirect("/login");
 }
 
