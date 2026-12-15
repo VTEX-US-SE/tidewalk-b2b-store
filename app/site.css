@@ -1888,3 +1888,90 @@ a.tw-mega__title:hover {
 .tw-wish__btn .tw-icon {
   transition: transform var(--tw-ease);
 }
+
+/* ---------- form fields + SignInForm ---------- */
+.tw-field {
+  display: grid;
+  gap: 6px;
+}
+.tw-field label {
+  font-size: var(--tw-fs-sm);
+  font-weight: 600;
+}
+.tw-field input,
+.tw-field select,
+.tw-field textarea {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--tw-gray-300);
+  border-radius: 0;
+  background: var(--tw-white);
+  color: var(--tw-ink);
+  font-family: inherit;
+  font-size: var(--tw-fs-md);
+}
+.tw-field input:focus,
+.tw-field select:focus,
+.tw-field textarea:focus {
+  outline: none;
+  border-color: var(--tw-ink);
+}
+.tw-field input[aria-invalid="true"] {
+  border-color: var(--tw-red);
+}
+.tw-signin {
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+  padding: 40px 0;
+}
+.tw-signin__title {
+  margin: 0;
+  font-size: var(--tw-fs-xl);
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.tw-signin__sub {
+  margin: 4px 0 24px;
+  color: var(--tw-muted);
+  font-size: var(--tw-fs-sm);
+}
+.tw-signin__form {
+  display: grid;
+  gap: 16px;
+}
+.tw-signin__error {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--tw-red);
+  background: var(--tw-red-tint);
+  color: var(--tw-ink);
+  font-size: var(--tw-fs-sm);
+}
+.tw-signin__forgot {
+  justify-self: end;
+  margin-top: -6px;
+  font-size: var(--tw-fs-sm);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tw-signin__form .tw-btn {
+  min-height: 48px;
+  margin-top: 8px;
+}
+.tw-signin__note {
+  margin-top: 32px;
+  padding: 20px;
+  background: var(--tw-gray-50);
+  font-size: var(--tw-fs-sm);
+  color: var(--tw-muted);
+}
+.tw-signin__note p {
+  margin: 0;
+}
+.tw-signin__note-title {
+  margin-bottom: 4px !important;
+  color: var(--tw-ink);
+  font-weight: 700;
+}

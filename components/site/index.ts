@@ -17,3 +17,4 @@ export { Wordmark, type WordmarkProps } from "./Wordmark";
 export { sampleCategories } from "./sample-nav";
 export { SizeSelector, type SizeSelectorProps, type SizeOption } from "./SizeSelector";
 export { WishlistButton, type WishlistButtonProps } from "./WishlistButton";
+export { SignInForm, type SignInFormProps } from "./SignInForm";

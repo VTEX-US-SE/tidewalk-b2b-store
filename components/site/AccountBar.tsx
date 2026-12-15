@@ -64,6 +64,8 @@ export function AccountBar({
   impersonating,
   className,
 }: AccountBarProps) {
+  // No session, nothing to show: render nothing (no placeholder user).
+  if (!organization && !unit && !impersonating && !(personaGroups?.length && switchAction) && !actions) return null;
   const hasSecondary = !!(profile || priceList || salesRep || distributionCenter);
   const secondaryItems = hasSecondary ? (
     <>

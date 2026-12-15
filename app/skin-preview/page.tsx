@@ -15,6 +15,7 @@ import {
   SectionTitle,
   SiteFooter,
   SiteHeader,
+  SignInForm,
   SizeSelector,
   Swatches,
   sampleCategories,
@@ -196,6 +197,10 @@ export default function SkinPreview() {
             ]}
           />
         </div>
+      </div>
+
+      <div className="tw-container tw-preview-section">
+        <SignInForm action={noopAction} error="That email and password don't match. Try again." defaultEmail="buyer@freshway.example" />
       </div>
 
       <SiteFooter />
