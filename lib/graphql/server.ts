@@ -9,7 +9,10 @@ import { rewriteSetCookie } from "@/lib/vtex/cookies";
 import { createContext } from "./context";
 import { getSchema } from "./schema";
 
-type Holder = { ctx?: { storage?: { cookies?: Map<string, { value: string; setCookie: string }> } } };
+type RequestCtx = { storage?: { cookies?: Map<string, { value: string; setCookie: string }> } };
+// Yoga shallow-copies the server context into the GraphQL context, so the per-request
+// context is handed back through a nested box (its reference survives the copy).
+type Holder = { box: { ctx?: RequestCtx } };
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -33,7 +36,7 @@ export const yoga = createYoga<Holder>({
     const headers: Record<string, string> = {};
     request.headers.forEach((v, k) => (headers[k] = v));
     const ctx = await createContext(headers);
-    (server as Holder).ctx = ctx as unknown as Holder["ctx"];
+    (server as Partial<Holder>).box!.ctx = ctx as unknown as RequestCtx;
     return ctx;
   },
 });
@@ -52,11 +55,11 @@ function sameOrigin(request: Request): boolean {
 /** Runs a GraphQL HTTP request and forwards VTEX cookies (cart, session) to the browser. */
 export async function handleGraphQL(request: Request): Promise<Response> {
   if (!sameOrigin(request)) return new Response("Forbidden", { status: 403 });
-  const holder: Holder = {};
+  const holder: Holder = { box: {} };
   const res = await yoga.handleRequest(request, holder);
   const secure = new URL(request.url).protocol === "https:";
   const headers = new Headers(res.headers);
-  for (const { setCookie } of holder.ctx?.storage?.cookies?.values() ?? []) {
+  for (const { setCookie } of holder.box.ctx?.storage?.cookies?.values() ?? []) {
     const rewritten = rewriteSetCookie(setCookie, secure);
     if (rewritten) headers.append("Set-Cookie", rewritten);
   }
