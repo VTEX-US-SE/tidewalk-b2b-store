@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { MainFrame } from "@/components/b2b/MainFrame";
 import { Header } from "@/components/Header";
 import { manrope } from "@/components/site/fonts";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en-US" className={`${manrope.variable} h-full antialiased`}>
       <body className="tw-site flex min-h-full flex-col">
