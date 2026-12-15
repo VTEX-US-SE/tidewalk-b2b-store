@@ -52,7 +52,6 @@ export function getVtexConfig(): VtexConfig {
 
 /** True when the app is configured to talk to VTEX (account set). */
 export function isVtexConfigured(): boolean {
-  if (process.env.DATA_SOURCE === "mock") return false;
   return Boolean(process.env.VTEX_ACCOUNT?.trim());
 }
 

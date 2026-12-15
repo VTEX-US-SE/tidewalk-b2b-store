@@ -1,5 +1,5 @@
 // Pure mappers from VTEX payloads to the shapes exposed by our GraphQL API.
-// Money is always integer cents (the domain convention, see lib/domain/types.ts).
+// Money is always integer cents .
 // - Checkout/OMS already return cents.
 // - Quotes API, Budgets and Pricing return decimal currency units → converted here.
 

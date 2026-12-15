@@ -1,13 +1,11 @@
-import { catalogProducts } from "@/lib/mock/catalog";
-
-// Downloadable CSV template for quick order uploads, filled with real SKU codes of the active catalog.
+// Downloadable quick-order template. Lines: SKU id or reference code, quantity.
 export function GET() {
-  const skus = catalogProducts().products.filter((p) => !p.isNew).flatMap((p) => p.skus.slice(0, 2).map((s) => [s.id, p.casePack]));
-  const rows = skus.slice(0, 6).map(([id, pack]) => `${id},${Number(pack) * 2}`);
-  return new Response(["sku,quantity", ...rows].join("\n") + "\n", {
+  const body = "sku,quantity\n31,12\n32,12\n33,24\n";
+  return new Response(body, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'attachment; filename="tidewalk-quick-order-template.csv"',
+      "Cache-Control": "public, max-age=86400",
     },
   });
 }

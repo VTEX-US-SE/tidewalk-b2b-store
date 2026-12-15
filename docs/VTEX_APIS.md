@@ -1,6 +1,6 @@
 # VTEX APIs behind the BFF
 
-The front end calls the BFF ([`BFF_CONTRACT.md`](BFF_CONTRACT.md)); the BFF calls the VTEX APIs below on account **`seglobal4`** (US, USD, en-US, trade policy 1). This file records what exists, how it was confirmed, and what has no public API.
+The storefront calls the in-repo GraphQL layer ([`GRAPHQL_API.md`](GRAPHQL_API.md)), which calls the VTEX APIs below on account **`seglobal4`** (US, USD, en-US, trade policy 1). This file records what exists, how it was confirmed, and what has no public API.
 
 ## How this was confirmed (2026-12-15)
 
@@ -71,4 +71,4 @@ Status: **data** = API answers with Tidewalk data on seglobal4 · **empty** = AP
 
 ## Data gaps on seglobal4 (API exists, data missing)
 
-Price tables `tw-*` (pricing/tables is empty), volume tiers or promotions, buying-policy dimensions, budgets, quotes, orders (and so tracking and invoices), reviews, unit users and their storefront roles, accounting fields. Until loaded, the front shows mock data for those rows (see [`CAPABILITY_MATRIX.md`](CAPABILITY_MATRIX.md)).
+Price tables `tw-*` (pricing/tables is empty), volume tiers or promotions, buying-policy dimensions, budgets, quotes, orders (and so tracking and invoices), reviews, unit users and their storefront roles, accounting fields. Until loaded, the matching storefront sections show empty states.

@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { PriceTier } from "../../domain/types";
 import { vtexFetch, VtexHttpError } from "../fetch";
 
 // Pricing API v2 fixed prices, used to show the contract's volume tiers
@@ -11,6 +10,12 @@ import { vtexFetch, VtexHttpError } from "../fetch";
 //
 // App key is required (shopper tokens cannot read the Pricing API). Callers must
 // only pass price tables taken from the shopper's own contract.
+
+/** Volume tier: unit price (cents) from a minimum quantity. */
+export interface PriceTier {
+  minQuantity: number;
+  unitPrice: number;
+}
 
 export interface FixedPrice {
   tradePolicyId: string;

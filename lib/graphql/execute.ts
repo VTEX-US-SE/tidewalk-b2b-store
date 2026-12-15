@@ -35,5 +35,6 @@ export async function executeGraphQL<T = Record<string, unknown>>(
     const status = (err.originalError as { extensions?: { status?: number } } | undefined)?.extensions?.status;
     throw Object.assign(new Error(err.message), { status: status ?? 500 });
   }
-  return result.data as T;
+  // graphql-js builds null-prototype objects; RSC only serializes plain ones to Client Components.
+  return JSON.parse(JSON.stringify(result.data)) as T;
 }

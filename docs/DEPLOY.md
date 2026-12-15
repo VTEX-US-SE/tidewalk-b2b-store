@@ -31,7 +31,6 @@ Project → Settings → Environment Variables, ticking **Production** and **Pre
 | `VTEX_APP_TOKEN` | app token | mark **Sensitive** |
 | `VTEX_SALES_CHANNEL` | `1` | |
 | `VTEX_LOCALE` | `en-US` | |
-| `DATA_SOURCE` | `vtex` | |
 
 CLI alternative:
 

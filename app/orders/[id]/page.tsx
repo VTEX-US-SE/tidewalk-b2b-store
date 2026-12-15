@@ -1,130 +1,123 @@
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { reorder } from "@/app/actions";
-import { Alert, Badge, Card, OrderStatusBadge, PageHeader, btn } from "@/components/account/ui";
-import { visibleOrders } from "@/lib/commerce";
-import type { OrderStatus } from "@/lib/domain/types";
-import { formatDateTime, formatUsd } from "@/lib/format";
-import { world } from "@/lib/mock/world";
-import { str, type IdParams, type SearchParams } from "@/lib/params";
-import { getSession } from "@/lib/session";
+import type { Metadata } from "next";
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
-const STEPS: { status: OrderStatus; label: string }[] = [
-  { status: "approved", label: "Approved" },
-  { status: "handling", label: "In handling" },
-  { status: "invoiced", label: "Invoiced" },
-  { status: "shipped", label: "Shipped" },
-  { status: "delivered", label: "Delivered" },
-];
+import { AccountShell } from "@/components/store/account/AccountShell";
+import { Breadcrumb, Card, PageSkeleton, Pill, statusTone } from "@/components/store/ui";
+import { ORDER_DETAIL_QUERY, orderStatusLabel, type OrderDetail } from "@/lib/store/orders";
+import { formatCents, formatDate } from "@/lib/store/product";
+import { gqlOrNull, requireViewer } from "@/lib/store/server";
 
-export default async function OrderPage({ params, searchParams }: { params: IdParams; searchParams: SearchParams }) {
-  const s = await getSession();
-  if (!s) redirect("/login");
+import { ApprovalActions } from "./ApprovalActions";
+
+export const metadata: Metadata = { title: "Order" };
+
+export default function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <AccountShell>
+      <Suspense fallback={<PageSkeleton />}>
+        <Order params={params} />
+      </Suspense>
+    </AccountShell>
+  );
+}
+
+async function Order({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sp = await searchParams;
-  const o = visibleOrders(s).find((x) => x.id === id);
+  await requireViewer(`/orders/${id}`);
+  if (!/^[\w-]{5,40}$/.test(id)) notFound();
+  const data = await gqlOrNull<{ userOrder: OrderDetail | null }>(ORDER_DETAIL_QUERY, { orderId: id }).catch(() => null);
+  const o = data?.userOrder;
   if (!o) notFound();
-  const unit = world().orgUnits.find((u) => u.id === o.orgUnitId);
-  const org = world().organizations.find((x) => x.id === o.organizationId);
-  const dc = world().distributionCenters.find((d) => d.id === o.distributionCenterId);
-  const placer = world().users.find((u) => u.id === o.placedBy);
-  const rep = world().users.find((u) => u.id === o.placedByRepId);
-  const reached = new Set(o.history.map((h) => h.status));
-  const costCenter = unit?.costCenters.find((c) => c.id === o.costCenterId);
+  const a = o.shippingData?.address;
+  const sla = o.shippingData?.logisticsInfo?.[0];
+  const payments = (o.paymentData?.transactions ?? []).flatMap((t) => t.payments ?? []);
+  const rule = o.ruleForAuthorization;
+  const total = (o.totals ?? []).reduce((s, t) => s + t.value, 0);
 
   return (
-    <div data-capability="09">
-      <nav aria-label="Breadcrumb" className="mb-2 text-sm text-slate-500"><Link href="/orders" className="hover:underline">Orders</Link> / {o.id}</nav>
-      <PageHeader
-        capability="Capability 9 · Order tracking"
-        title={`Order ${o.id}`}
-        subtitle={<span className="flex flex-wrap items-center gap-2"><OrderStatusBadge status={o.status} /> Placed {formatDateTime(o.createdAt)} by {placer?.name}{rep ? <Badge tone="tide">via sales rep {rep.name}</Badge> : null}{o.quoteId ? <Link href={`/quotes/${o.quoteId}`} className={btn.link}>from quote {o.quoteId}</Link> : null}</span>}
-        actions={s.context?.organization.id === o.organizationId && s.can.buy ? (
-          <form action={reorder}><input type="hidden" name="orderId" value={o.id} /><button className={btn.secondary}>Reorder</button></form>
-        ) : null}
-      />
-      {str(sp.placed) ? (
-        o.status === "pending-approval"
-          ? <Alert tone="amber">Order received and waiting for approval: {o.approval?.reason}.</Alert>
-          : <Alert tone="green">Order placed and auto-approved.</Alert>
-      ) : null}
-
-      {o.status === "rejected" ? (
-        <Alert tone="red">Rejected. {o.history[o.history.length - 1]?.note}</Alert>
-      ) : (
-        <ol className="mb-4 grid grid-cols-5 gap-1 text-center text-xs" aria-label="Order progress">
-          {STEPS.map((step) => {
-            const done = reached.has(step.status);
-            return (
-              <li key={step.status} className={`rounded px-1 py-2 ${done ? "bg-tide text-white" : "bg-slate-100 text-slate-500"}`} aria-current={o.status === step.status ? "step" : undefined}>
-                {step.label}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-
-      <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
-        <div className="space-y-4">
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-            <table className="dense w-full text-sm">
-              <thead><tr><th>Item</th><th>SKU</th><th className="num">Qty</th><th className="num">List</th><th className="num">Price</th><th className="num">Total</th></tr></thead>
-              <tbody>
-                {o.lines.map((l) => (
-                  <tr key={l.skuId}>
-                    <td>{l.productName}<div className="text-xs text-slate-500">{l.size}</div></td>
-                    <td><code className="text-xs">{l.skuId}</code></td>
-                    <td className="num">{l.quantity}</td>
-                    <td className="num text-slate-500">{formatUsd(l.listUnitPrice)}</td>
-                    <td className="num">{formatUsd(l.unitPrice)}</td>
-                    <td className="num">{formatUsd(l.total)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr><td colSpan={5} className="text-right text-slate-500">Discounts</td><td className="num text-emerald-700">-{formatUsd(o.discountTotal)}</td></tr>
-                <tr><td colSpan={5} className="text-right font-semibold">Total</td><td className="num font-semibold">{formatUsd(o.total)}</td></tr>
-              </tfoot>
-            </table>
-          </div>
-          <Card title="History">
-            <ol className="space-y-2 text-sm">
-              {o.history.map((h, i) => (
-                <li key={i} className="flex gap-3">
-                  <span className="w-44 shrink-0 text-slate-500">{formatDateTime(h.at)}</span>
-                  <span><OrderStatusBadge status={h.status} /> {h.note}</span>
-                </li>
-              ))}
-            </ol>
-          </Card>
-        </div>
-        <aside className="space-y-4">
-          <Card title="Shipping and tracking">
-            <dl className="grid gap-1 text-sm">
-              <dt className="text-slate-500">Ship to</dt>
-              <dd>{org?.name}<br />{unit?.name}<br />{unit?.address.street}, {unit?.address.city}, {unit?.address.state} {unit?.address.zip}</dd>
-              <dt className="mt-2 text-slate-500">Ships from</dt>
-              <dd>{dc ? `${dc.name}, ${dc.city}, ${dc.state}` : "n/a"}</dd>
-              <dt className="mt-2 text-slate-500">Tracking</dt>
-              <dd>{o.tracking ? <a href={o.tracking.url} target="_blank" rel="noopener noreferrer" className={btn.link}>{o.tracking.carrier} {o.tracking.number}</a> : "Available once shipped"}</dd>
-            </dl>
-          </Card>
-          <Card title="Billing">
-            <dl className="grid gap-1 text-sm">
-              <dt className="text-slate-500">Payment terms</dt><dd>{o.paymentTerm}</dd>
-              <dt className="mt-2 text-slate-500">Cost center</dt><dd>{costCenter ? `${costCenter.code} · ${costCenter.name}` : o.costCenterId}</dd>
-              <dt className="mt-2 text-slate-500">Invoice</dt>
-              <dd>{o.invoice ? <Link href={`/orders/${o.id}/invoice`} className={btn.link}>{o.invoice.number} ({formatUsd(o.invoice.amount)})</Link> : "Issued at shipment"}</dd>
-            </dl>
-          </Card>
-          {o.approval ? (
-            <Card title="Approval">
-              <p className="text-sm">{o.approval.reason}</p>
-              {o.approval.decidedBy ? <p className="mt-1 text-xs text-slate-500">Decided by {world().users.find((u) => u.id === o.approval?.decidedBy)?.name} on {formatDateTime(o.approval.decidedAt!)}</p> : null}
-            </Card>
-          ) : null}
-        </aside>
+    <>
+      <Breadcrumb items={[{ label: "Orders", href: "/orders" }, { label: o.orderId }]} />
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <h1 className="font-display text-3xl text-ink">Order {o.orderId}</h1>
+        <Pill tone={statusTone(o.status)}>{orderStatusLabel(o.status, o.statusDescription)}</Pill>
+        <span className="text-sm text-muted">Placed {formatDate(o.creationDate)}</span>
       </div>
-    </div>
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <Card>
+          <ul>
+            {(o.items ?? []).map((i, k) => (
+              <li key={`${i.id}-${k}`} className="flex items-center gap-4 border-b border-line p-4 last:border-0">
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-[#f4f1ea]">
+                  {i.imageUrl && <Image src={i.imageUrl.replace(/^http:/, "https:")} alt="" fill sizes="64px" className="object-contain p-1" />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-ink">{i.name}</p>
+                  <p className="text-xs text-muted">
+                    SKU {i.id}
+                    {i.refId ? ` · Ref ${i.refId}` : ""} · {formatCents(i.sellingPrice)} / unit
+                  </p>
+                </div>
+                <p className="text-sm text-muted">× {i.quantity}</p>
+                <p className="w-24 text-right font-medium">{formatCents(i.sellingPrice * i.quantity)}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <div className="space-y-4">
+          {o.canProcessOrderAuthorization && rule && (
+            <Card className="border-amber bg-warning-bg/40 p-5">
+              <p className="font-display text-lg text-ink">Your approval is needed</p>
+              <p className="mt-1 mb-4 text-sm text-muted">Held by the buying policy “{rule.rule.name}”.</p>
+              <ApprovalActions orderAuthorizationId={rule.orderAuthorizationId} ruleId={rule.rule.id} dimensionId={rule.dimensionId} />
+            </Card>
+          )}
+          <Card className="p-5">
+            <h2 className="font-display text-lg text-ink">Summary</h2>
+            <dl className="mt-3 space-y-2 text-sm">
+              {(o.totals ?? []).filter((t) => t.value !== 0).map((t) => (
+                <div key={t.id} className="flex justify-between">
+                  <dt className="text-muted">{t.name}</dt>
+                  <dd>{formatCents(t.value)}</dd>
+                </div>
+              ))}
+              <div className="flex justify-between border-t border-line pt-2 font-semibold text-ink">
+                <dt>Total</dt>
+                <dd>{formatCents(total)}</dd>
+              </div>
+            </dl>
+          </Card>
+          {a && (
+            <Card className="p-5 text-sm">
+              <h2 className="font-display text-lg text-ink">Delivery</h2>
+              <p className="mt-2 text-body">
+                {a.receiverName}
+                <br />
+                {a.street} {a.number} {a.complement}
+                <br />
+                {a.city}, {a.state} {a.postalCode}
+              </p>
+              {sla && (
+                <p className="mt-2 text-muted">
+                  {sla.selectedSla} · {sla.shippingEstimateDate ? `ETA ${formatDate(sla.shippingEstimateDate)}` : sla.shippingEstimate}
+                </p>
+              )}
+            </Card>
+          )}
+          {payments.length > 0 && (
+            <Card className="p-5 text-sm">
+              <h2 className="font-display text-lg text-ink">Payment</h2>
+              {payments.map((p, i) => (
+                <p key={i} className="mt-2 flex justify-between">
+                  <span>{p.paymentSystemName}</span>
+                  <span>{p.value != null ? formatCents(p.value) : ""}</span>
+                </p>
+              ))}
+            </Card>
+          )}
+        </div>
+      </div>
+    </>
   );
 }
