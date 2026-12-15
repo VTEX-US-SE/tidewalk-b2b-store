@@ -110,11 +110,16 @@ export function createBffClient(opts: BffClientOptions = {}): BffContract {
   const page = (q?: PageQuery & Query) => qs(q);
 
   return {
+    signIn: (input) => post("/auth/login", input),
+    signOut: async () => {
+      await post("/auth/logout");
+    },
     getMe: () => get("/me"),
     getOrganization: (orgId) => get(`/organizations/${enc(orgId)}`),
     listUnitUsers: (unitId) => get(`/units/${enc(unitId)}/users`),
     listCostCenters: (unitId) => get(`/units/${enc(unitId)}/cost-centers`),
     listAddresses: (unitId) => get(`/units/${enc(unitId)}/addresses`),
+
     listRoles: () => get("/roles"),
 
     getContract: (contractId) => get(`/contracts/${enc(contractId)}`),
@@ -157,6 +162,7 @@ export function createBffClient(opts: BffClientOptions = {}): BffContract {
     listApprovals: (q) => get(`/approvals${page({ ...q })}`),
     decideApproval: (orderId, input) => post(`/approvals/${enc(orderId)}/decision`, input),
     listBuyingPolicies: (unitId) => get(`/units/${enc(unitId)}/buying-policies`),
+
     listBudgets: (unitId) => get(`/units/${enc(unitId)}/budgets`),
 
     listQuotas: (repId) => get(`/quotas${qs({ repId })}`),

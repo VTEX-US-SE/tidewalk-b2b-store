@@ -28,24 +28,82 @@ export interface BffErrorBody {
   error: { code: BffErrorCode; message: string; details?: Record<string, unknown> };
 }
 
+// ---- Auth
+
+/** POST /auth/login. `login` is the VTEX storefront username (e.g. "russellgrant") or the email. */
+export interface SignInInput {
+  login: string;
+  password: string;
+}
+
+/** `token` is the user's VTEX ID token; the front keeps it in an httpOnly cookie and forwards it. */
+export interface SignInResult {
+  token: string;
+  expiresAt: string | null;
+}
+
 // ---- Identity and organization (01)
+
+/** VTEX org unit type. Buyer units are "Buyer Org"; rep territories are "Sales Team". */
+export type UnitType = "Buyer Org" | "Sales Team";
+
+/** What the unit is in Tidewalk's model, derived by the BFF from the tree (root = Organization). */
+export type UnitKind = "Organization" | "HQ" | "Store" | "CostCenter" | "SalesTeam";
 
 export interface UnitRef {
   id: string;
   name: string;
   parentId: string | null;
-  type: "Buyer Org" | "Sales Team" | string;
+  type: UnitType | string;
+  kind: UnitKind;
+  /** Names from the root down, e.g. ["Coastline Supermarkets", "Headquarters", "CC-200 Seasonal - Summer"]. */
   path: string[];
 }
 
+export interface PersonRef {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+}
+
+/**
+ * The session. Real users are created in the seglobal4 admin: a buyer belongs to a
+ * unit under a buyer organization; a sales rep belongs to a "Sales Team" unit.
+ */
 export interface Me {
-  user: { id: string; name: string; email: string; title?: string };
+  user: { id: string; login: string; name: string; email: string; title?: string; phone?: string };
+  /** Storefront role names from VTEX, e.g. ["Buyer", "Order Approver", "Organizational Unit Admin"]. */
   roles: string[];
+  /** Storefront resource keys granted, e.g. ["PlaceOrders", "ApproveOrders", "ViewQuotes"]. */
   resources: string[];
+  /** "sales-rep" when the user's unit is a Sales Team unit, else "buyer". Roles alone don't tell (reps hold Buyer + Contract Manager). */
+  kind: "buyer" | "sales-rep";
+  /** The unit the user belongs to (store, HQ, cost center, or sales team). */
   orgUnit: UnitRef | null;
+  /** The cost center the user buys for, when their unit is one. */
+  costCenter: CostCenter | null;
+  /** The buyer organization (root unit); null for sales reps until they act as a customer. */
   organization: { id: string; name: string } | null;
   contractId: string | null;
+  /** Price table of the contract in effect (VTEX Pricing), e.g. "tw-supermarkets". */
+  priceTable: string | null;
+  tradePolicy: string | null;
+  /** The buyer organization's assigned sales rep. */
+  salesRep: PersonRef | null;
+  /** For sales reps: their team (territory). */
+  salesTeam: { id: string; name: string } | null;
+  /** Set while a sales rep acts for a customer (X-Acting-As); organization/contract/priceTable then describe that customer. */
   actingAs: { organizationId: string; name: string } | null;
+}
+
+export interface UnitDetail extends UnitRef {
+  address: Address | null;
+  costCenters: CostCenter[];
+  /** Orders above this total need manual approval (from buying policies); null when no rule. */
+  approvalLimitCents: number | null;
+  /** Orders whose negotiated discount exceeds this percent need approval; null when no rule. */
+  discountLimitPct: number | null;
 }
 
 export interface Organization {
@@ -53,14 +111,20 @@ export interface Organization {
   name: string;
   contractId: string;
   customerClass: string;
-  units: UnitRef[];
+  /** Which distribution center region serves the organization. */
+  region: "East" | "West";
+  distributionCenterId: string;
+  salesRep: PersonRef | null;
+  units: UnitDetail[];
 }
 
 export interface UnitUser {
   id: string;
+  login: string;
   name: string;
   email: string;
   roles: string[];
+  unitId: string;
 }
 
 export interface CostCenter {
@@ -201,6 +265,7 @@ export interface SavedCart {
   id: string;
   name: string;
   createdAt: string;
+  ownerId: string;
   items: SkuQuantity[];
 }
 
@@ -249,16 +314,32 @@ export interface OrderQuery extends PageQuery {
   unitId?: string;
 }
 
+/** OMS status names the UI groups: waiting-for-authorization = held for approval. */
+export type OrderStatus =
+  | "waiting-for-authorization"
+  | "approved"
+  | "denied"
+  | "handling"
+  | "invoiced"
+  | "shipped"
+  | "delivered"
+  | "canceled"
+  | string;
+
 export interface OrderSummary {
   id: string;
   createdAt: string;
-  status: string;
+  status: OrderStatus;
   statusLabel: string;
   totalCents: number;
+  organizationId: string;
+  organizationName: string;
+  unitId: string;
   unitName: string;
   placedBy: string;
   placedByRep: string | null;
   warehouseId: string | null;
+  quoteId: string | null;
 }
 
 export interface OrderPackage {
@@ -270,22 +351,42 @@ export interface OrderPackage {
   trackingUrl: string | null;
 }
 
-export interface OrderDetail {
-  id: string;
-  createdAt: string;
-  status: string;
-  statusLabel: string;
-  unitId: string;
-  costCenterId: string | null;
-  placedBy: string;
-  placedByRep: string | null;
-  items: { skuId: string; name: string; quantity: number; unitPriceCents: number; totalCents: number }[];
+export interface OrderLine {
+  skuId: string;
+  productId: string;
+  name: string;
+  size: string;
+  quantity: number;
+  listUnitPriceCents: number;
+  unitPriceCents: number;
+  /** Negotiated discount percent on top of the tier price (from a quote). */
+  discountPct: number;
+  tierMinQuantity: number;
+  totalCents: number;
+}
+
+export interface OrderApproval {
+  reason: string;
+  rule: string;
+  /** Approver units in order (sequential workflow), e.g. ["Coastline HQ", "Tidewalk Sales Admin"]. */
+  steps: string[];
+  /** Steps already approved. */
+  approvedSteps: string[];
+  decidedBy?: string;
+  decidedAt?: string;
+}
+
+export interface OrderDetail extends OrderSummary {
+  costCenter: CostCenter | null;
+  items: OrderLine[];
   totals: { subtotalCents: number; discountCents: number; shippingCents: number; totalCents: number };
   paymentMethod: string;
-  warehouseId: string | null;
+  paymentTerm: string | null;
+  poNumber: string | null;
   history: { at: string; status: string; note: string; by?: string }[];
+  /** Invoices and tracking (OMS packageAttachment). */
   packages: OrderPackage[];
-  approval: { reason: string; step: number; steps: number; decidedBy?: string; decidedAt?: string } | null;
+  approval: OrderApproval | null;
 }
 
 export interface Invoice {
@@ -323,7 +424,13 @@ export interface QuoteSummary {
   createdAt: string;
   expiresAt: string | null;
   createdBy: string;
+  organizationId: string;
+  organizationName: string;
   unitId: string;
+  itemCount: number;
+  /** orderFormId once converted (VTEX cartId), and the order id once placed. */
+  cartId: string | null;
+  orderId: string | null;
   requestedDiscountPct: number;
   offeredDiscountPct: number;
   totalCents: number;
@@ -331,7 +438,7 @@ export interface QuoteSummary {
 }
 
 export interface Quote extends QuoteSummary {
-  items: { skuId: string; name: string; quantity: number; listUnitPriceCents: number; quotedUnitPriceCents: number }[];
+  items: { skuId: string; productId: string; name: string; size: string; quantity: number; listUnitPriceCents: number; quotedUnitPriceCents: number }[];
   comments: QuoteComment[];
 }
 
@@ -360,8 +467,11 @@ export interface RepCustomer {
   name: string;
   contractId: string;
   customerClass: string;
+  region: "East" | "West";
   territory: string;
+  units: UnitRef[];
   openQuotes: number;
+  pendingApprovals: number;
   lastOrderAt: string | null;
 }
 
@@ -374,13 +484,20 @@ export interface ApprovalQuery extends PageQuery {
 export interface ApprovalItem {
   orderId: string;
   createdAt: string;
+  organizationName: string;
   unitName: string;
   totalCents: number;
+  discountPct: number;
+  placedBy: string;
+  placedByRep: string | null;
   reason: string;
   rule: string;
+  /** 1-based step the order waits on, of `steps`. */
   step: number;
   steps: number;
-  placedBy: string;
+  approval: OrderApproval;
+  /** True when the caller can decide the current step. */
+  canDecide: boolean;
 }
 
 export interface ApprovalDecisionInput {
@@ -416,8 +533,10 @@ export interface Budget {
 
 export interface Quota {
   repId: string;
+  repName: string;
   productId: string;
   productName: string;
+  imageUrl?: string;
   allocated: number;
   used: number;
   remaining: number;
@@ -438,6 +557,8 @@ export interface QuotaCheck {
 export interface DistributionCenter {
   id: string;
   name: string;
+  city: string;
+  state: string;
   dockId: string;
   serves: "East" | "West";
   zipRanges: [string, string][];
@@ -453,16 +574,25 @@ export interface SkuInventory {
  * (and VTEX behind it); call them only from server actions after a user click.
  */
 export interface BffContract {
+  // auth
+  /** No token needed. Returns the VTEX ID token to keep in an httpOnly cookie. */
+  signIn(input: SignInInput): Promise<SignInResult>;
+  /** write: ends the VTEX ID session. */
+  signOut(): Promise<void>;
   // 01
   getMe(): Promise<Me>;
   getOrganization(orgId: string): Promise<Organization>;
+  /** Users of the unit and its descendants (an org admin sees the whole organization). */
   listUnitUsers(unitId: string): Promise<UnitUser[]>;
   listCostCenters(unitId: string): Promise<CostCenter[]>;
   listAddresses(unitId: string): Promise<Address[]>;
+  /** Storefront roles and their resources (VTEX Storefront Roles API). */
   listRoles(): Promise<StorefrontRole[]>;
   // 02, 03
   getContract(contractId: string): Promise<Contract>;
+  /** Optional: the front reads products from seglobal4's public Intelligent Search; use these only if the BFF scopes search by contract. */
   searchProducts(query?: ProductQuery): Promise<Page<ProductSummary>>;
+  /** Optional, see searchProducts. */
   getProduct(productId: string): Promise<ProductDetail>;
   getPriceForSkus(items: SkuQuantity[], postalCode?: string): Promise<PriceSimulation>;
   listReviews(productId: string): Promise<Reviews>;
@@ -517,6 +647,7 @@ export interface BffContract {
   /** write */
   decideApproval(orderId: string, input: ApprovalDecisionInput): Promise<ApprovalDecision>;
   listBuyingPolicies(unitId: string): Promise<BuyingPolicy[]>;
+  /** Budgets of the unit (VTEX Budgets API). */
   listBudgets(unitId: string): Promise<Budget[]>;
   // 08
   listQuotas(repId?: string): Promise<Quota[]>;

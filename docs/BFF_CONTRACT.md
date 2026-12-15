@@ -20,40 +20,84 @@ What the Tidewalk B2B front end expects from the BFF. The front never holds VTEX
 | Errors | Non-2xx with body `{ "error": { "code": "FORBIDDEN", "message": "Human readable", "details": {} } }`. Codes: `UNAUTHENTICATED` (401), `FORBIDDEN` (403, missing storefront resource), `NOT_FOUND` (404), `VALIDATION` (422), `CONFLICT` (409, e.g. quote in wrong state), `UPSTREAM` (502, VTEX failed), `NOT_IMPLEMENTED` (501, endpoint stubbed). |
 | Writes | Marked **write** below. The front only calls them from server actions after a user click. |
 
+## Who the users are (seglobal4, checked 2026-12-15)
+
+Users are real VTEX storefront users created in the seglobal4 admin; the front has no personas. Read-only check (Organization Units users + Storefront Roles + `shopper` entity):
+
+| Login | Unit (path) | Unit type | Storefront roles | Kind |
+|---|---|---|---|---|
+| `russellgrant` | Coastline Supermarkets | Buyer Org (root) | Organizational Unit Admin, Order Approver, Buyer, Buyer Organization Manager | buyer (org admin, approver) |
+| `meganwhitfield` | Coastline Supermarkets / Headquarters / CC-200 Seasonal - Summer | Buyer Org | Buyer | buyer (cost center) |
+| `tashamonroe` | Coastline Supermarkets / Store 104 - Savannah, GA | Buyer Org | Buyer | buyer (store) |
+| `aikotanaka` | Tidewalk Store - Pacific Steps | Buyer Org (root) | Organizational Unit Admin, Order Approver, Buyer, Buyer Organization Manager | buyer (franchise org admin) |
+| `luisortega` | Tidewalk Store - Pacific Steps / Tidewalk #0418 - Santa Monica, CA | Buyer Org | Buyer | buyer (store) |
+| `hannahbrooks` | Tidewalk Store - Pacific Steps / Tidewalk #0405 - San Diego, CA | Buyer Org | Buyer | buyer (store) |
+| `benwhitaker` | Sales Territory - Mountain & Pacific | Sales Team | Buyer, Contract Manager | sales rep |
+| `carlosmedina` | Sales Territory - Southeast | Sales Team | Buyer, Contract Manager | sales rep |
+
+What this means for the contract:
+- **Logins are usernames** (`russellgrant`), not emails; sign-in takes `login`.
+- **Reps are not recognizable by role** (they hold Buyer + Contract Manager). `Me.kind` tells: `"sales-rep"` when the user's unit `type` is `Sales Team`.
+- A user's unit can be the organization root, a store, or a **cost center unit** (`CC-200 ...` under Headquarters); `Me.organization` is always the root, `Me.orgUnit` the user's own unit, `Me.costCenter` set when that unit is a cost center.
+- `GET /api/organization-units/v1/users/{userId}/scopes` returns `[]` for all of them: contract and addresses come from the organization's unit scopes, which the BFF resolves walking up the tree.
+
+## Auth
+
+| Step | Call | Notes |
+|---|---|---|
+| Sign in | `POST /auth/login` → `signIn({ login, password })` → `{ "token": "<VTEX ID token>", "expiresAt": "2026-12-16T04:00:00Z" }` | No token header. `login` is the VTEX username or email. `401 UNAUTHENTICATED` on bad credentials. The front stores `token` in an httpOnly cookie and never shows it. |
+| Every call | header `VtexIdclientAutCookie: <token>` | `401` from any endpoint = signed out. |
+| Session | `GET /me` → `getMe()` | Shape below. |
+| Act as customer (reps) | `POST /session/acting-as`, then header `X-Acting-As: <organizationId>` | See Assisted selling. |
+| Sign out | `POST /auth/logout` → `signOut()` | Front also deletes its cookie. |
+
 ## Endpoints
 
 ### Identity and organization (capability 01)
 
 #### `GET /me` → `getMe()`
-Who is logged in, their unit, organization, contract and roles.
+The session: user, organization, unit, cost center, contract, price table, roles/permissions, sales rep, acting-as.
 ```json
 {
-  "user": { "id": "u-123", "name": "Megan Whitfield", "email": "megan@coastline.example", "title": "Buyer" },
-  "roles": ["Buyer", "Order Approver"],
-  "resources": ["PlaceOrders", "ApproveOrders", "ViewQuotes"],
-  "orgUnit": { "id": "180fcb8a-...", "name": "Store 121 - Myrtle Beach, SC", "parentId": "170fa1d1-...", "type": "Buyer Org", "path": ["Coastline Supermarkets", "Store 121 - Myrtle Beach, SC"] },
+  "user": { "id": "827fff06-...", "login": "meganwhitfield", "name": "Megan Whitfield", "email": "megan@coastline.example", "title": "Buyer", "phone": null },
+  "roles": ["Buyer"],
+  "resources": ["PlaceOrders", "ViewQuotes"],
+  "kind": "buyer",
+  "orgUnit": { "id": "4b1e...", "name": "CC-200 Seasonal - Summer", "parentId": "3d8a75c9-...", "type": "Buyer Org", "kind": "CostCenter", "path": ["Coastline Supermarkets", "Headquarters", "CC-200 Seasonal - Summer"] },
+  "costCenter": { "id": "4b1e...", "code": "CC-200", "name": "Seasonal - Summer" },
   "organization": { "id": "170fa1d1-...", "name": "Coastline Supermarkets" },
   "contractId": "49ecab7b-...",
+  "priceTable": "tw-supermarkets",
+  "tradePolicy": "1",
+  "salesRep": { "id": "2548c102-...", "name": "Carlos Medina", "email": "carlos@tidewalk.example", "phone": "+1 843 555 0100" },
+  "salesTeam": null,
   "actingAs": null
 }
 ```
+For a sales rep: `"kind": "sales-rep"`, `orgUnit.type` `"Sales Team"`, `salesTeam: { "id", "name": "Sales Territory - Southeast" }`, and `organization`, `contractId`, `priceTable` are `null` until `actingAs` is set, then they describe the customer.
 
 #### `GET /organizations/{orgId}` → `getOrganization(orgId)`
-The buyer organization (root unit) with its unit tree.
+The buyer organization (root unit) with its unit tree, unit details and the assigned rep.
 ```json
 {
   "id": "170fa1d1-...", "name": "Coastline Supermarkets", "contractId": "49ecab7b-...",
-  "customerClass": "Supermarket",
+  "customerClass": "Supermarket", "region": "East", "distributionCenterId": "wh-us-east",
+  "salesRep": { "id": "2548c102-...", "name": "Carlos Medina", "email": "carlos@tidewalk.example", "phone": "+1 843 555 0100" },
   "units": [
-    { "id": "3d8a75c9-...", "name": "Headquarters", "parentId": "170fa1d1-...", "type": "Buyer Org", "path": ["Coastline Supermarkets", "Headquarters"] },
-    { "id": "180fcb8a-...", "name": "Store 121 - Myrtle Beach, SC", "parentId": "170fa1d1-...", "type": "Buyer Org", "path": ["Coastline Supermarkets", "Store 121 - Myrtle Beach, SC"] }
+    { "id": "3d8a75c9-...", "name": "Headquarters", "parentId": "170fa1d1-...", "type": "Buyer Org", "kind": "HQ", "path": ["Coastline Supermarkets", "Headquarters"],
+      "address": { "id": "e34afa21-...", "name": "HQ", "street": "400 Harbor Dr", "city": "Charleston", "state": "SC", "zip": "29401", "country": "USA" },
+      "costCenters": [{ "id": "cc-100-id", "code": "CC-100", "name": "Merchandising" }], "approvalLimitCents": 2500000, "discountLimitPct": 12 },
+    { "id": "180fcb8a-...", "name": "Store 121 - Myrtle Beach, SC", "parentId": "170fa1d1-...", "type": "Buyer Org", "kind": "Store", "path": ["Coastline Supermarkets", "Store 121 - Myrtle Beach, SC"],
+      "address": null, "costCenters": [], "approvalLimitCents": null, "discountLimitPct": 12 }
   ]
 }
 ```
+`approvalLimitCents` / `discountLimitPct` are read from the unit's buying-policy rules; `null` when there is none.
 
 #### `GET /units/{unitId}/users` → `listUnitUsers(unitId)`
+Users of the unit and its descendants.
 ```json
-[{ "id": "u-123", "name": "Megan Whitfield", "email": "megan@coastline.example", "roles": ["Buyer"] }]
+[{ "id": "827fff06-...", "login": "meganwhitfield", "name": "Megan Whitfield", "email": "megan@coastline.example", "roles": ["Buyer"], "unitId": "4b1e..." }]
 ```
 
 #### `GET /units/{unitId}/cost-centers` → `listCostCenters(unitId)`
@@ -85,8 +129,8 @@ Addresses in the unit's `addresses` scope.
 }
 ```
 
-#### `GET /products?q=&category=&page=&pageSize=` → `searchProducts(query)`
-Search scoped by the caller's contract (trade policy, price table, collections). Prices are the caller's prices.
+#### `GET /products?q=&category=&page=&pageSize=` → `searchProducts(query)` (optional)
+The front reads products from seglobal4's **public Intelligent Search** directly; implement this (and `getProduct`) only if the BFF scopes search by contract. Search scoped by the caller's contract (trade policy, price table, collections). Prices are the caller's prices.
 ```json
 {
   "items": [{ "id": "1001", "name": "Harbor Slide", "category": "Flip Flops", "department": "Women", "imageUrl": "https://...", "priceCents": 1290, "listPriceCents": 1890, "rating": 4.6, "reviewCount": 38, "isNew": true, "available": true }],
@@ -149,7 +193,7 @@ Request: `{ "text": "HS-NV-7, 48\nHS-NV-8, 24" }` or `{ "rows": [{ "code": "HS-N
 #### `GET /saved-carts` → `listSavedCarts()` · `POST /saved-carts` → `saveCart(name)` (**write**)
 Request: `{ "name": "Weekly top-up" }` (saves the current cart).
 ```json
-[{ "id": "sc1", "name": "Weekly top-up", "createdAt": "2026-12-01T09:00:00Z", "items": [{ "skuId": "2001", "quantity": 48 }] }]
+[{ "id": "sc1", "name": "Weekly top-up", "createdAt": "2026-12-01T09:00:00Z", "ownerId": "827fff06-...", "items": [{ "skuId": "2001", "quantity": 48 }] }]
 ```
 
 ### Orders (04, 09)
@@ -163,22 +207,26 @@ Copies the order's lines into the current cart. Response: the cart.
 
 #### `GET /orders?page=&pageSize=&status=&unitId=` → `listOrders(query)`
 ```json
-{ "items": [{ "id": "1500123456789-01", "createdAt": "2026-12-10T14:00:00Z", "status": "invoiced", "statusLabel": "Invoiced", "totalCents": 114240, "unitName": "Store 121 - Myrtle Beach, SC", "placedBy": "megan@coastline.example", "placedByRep": null, "warehouseId": "wh-us-east" }], "page": 1, "pageSize": 20, "total": 3 }
+{ "items": [{ "id": "1500123456789-01", "createdAt": "2026-12-10T14:00:00Z", "status": "invoiced", "statusLabel": "Invoiced", "totalCents": 114240, "organizationId": "170fa1d1-...", "organizationName": "Coastline Supermarkets", "unitId": "180fcb8a-...", "unitName": "Store 121 - Myrtle Beach, SC", "placedBy": "megan@coastline.example", "placedByRep": null, "warehouseId": "wh-us-east", "quoteId": null }], "page": 1, "pageSize": 20, "total": 3 }
 ```
 
 #### `GET /orders/{orderId}` → `getOrder(orderId)`
 ```json
 {
   "id": "1500123456789-01", "createdAt": "2026-12-10T14:00:00Z", "status": "invoiced", "statusLabel": "Invoiced",
-  "unitId": "180fcb8a-...", "costCenterId": "cc-100", "placedBy": "megan@coastline.example", "placedByRep": null,
-  "items": [{ "skuId": "2001", "name": "Harbor Slide Navy US W 7", "quantity": 96, "unitPriceCents": 1190, "totalCents": 114240 }],
+  "organizationId": "170fa1d1-...", "organizationName": "Coastline Supermarkets",
+  "unitId": "180fcb8a-...", "unitName": "Store 121 - Myrtle Beach, SC",
+  "costCenter": { "id": "cc-100-id", "code": "CC-100", "name": "Merchandising" },
+  "placedBy": "megan@coastline.example", "placedByRep": null, "quoteId": null,
+  "items": [{ "skuId": "2001", "productId": "1001", "name": "Harbor Slide Navy US W 7", "size": "US W 7", "quantity": 96, "listUnitPriceCents": 1890, "unitPriceCents": 1190, "discountPct": 0, "tierMinQuantity": 48, "totalCents": 114240 }],
   "totals": { "subtotalCents": 114240, "discountCents": 0, "shippingCents": 0, "totalCents": 114240 },
-  "paymentMethod": "Net 30", "warehouseId": "wh-us-east",
+  "paymentMethod": "promissoryPaymentGroup", "paymentTerm": "Net 30", "poNumber": "PO-7781", "warehouseId": "wh-us-east",
   "history": [{ "at": "2026-12-10T14:00:00Z", "status": "order-created", "note": "Placed" }],
   "packages": [{ "invoiceNumber": "INV-88412", "invoiceUrl": "https://...", "issuedAt": "2026-12-11T09:00:00Z", "courier": "UPS", "trackingNumber": "1Z999", "trackingUrl": "https://..." }],
   "approval": null
 }
 ```
+When held: `"status": "waiting-for-authorization"`, `"approval": { "reason": "Discount 18% above the 12% limit", "rule": "Discount over limit", "steps": ["Coastline HQ", "Tidewalk Sales Admin"], "approvedSteps": ["Coastline HQ"], "decidedBy": null, "decidedAt": null }`.
 
 #### `GET /orders/{orderId}/invoice` → `getInvoice(orderId)`
 ```json
@@ -193,8 +241,9 @@ Copies the order's lines into the current cart. Response: the cart.
 ```json
 {
   "id": "q-1", "name": "Spring floor set", "status": "Reviewed", "createdAt": "2026-12-01T10:00:00Z", "expiresAt": "2026-12-31T00:00:00Z",
-  "createdBy": "megan@coastline.example", "unitId": "180fcb8a-...",
-  "items": [{ "skuId": "2001", "name": "Harbor Slide Navy US W 7", "quantity": 480, "listUnitPriceCents": 1890, "quotedUnitPriceCents": 1090 }],
+  "createdBy": "megan@coastline.example", "organizationId": "170fa1d1-...", "organizationName": "Coastline Supermarkets", "unitId": "180fcb8a-...",
+  "itemCount": 1, "cartId": null, "orderId": null,
+  "items": [{ "skuId": "2001", "productId": "1001", "name": "Harbor Slide Navy US W 7", "size": "US W 7", "quantity": 480, "listUnitPriceCents": 1890, "quotedUnitPriceCents": 1090 }],
   "requestedDiscountPct": 15, "offeredDiscountPct": 10, "totalCents": 523200,
   "comments": [{ "id": "c1", "author": "rep@tidewalk.example", "text": "10% is our best for 480 pairs", "createdAt": "2026-12-02T10:00:00Z" }],
   "version": 2
@@ -221,7 +270,9 @@ All return the updated quote except `convert` (cart). Wrong-state transitions an
 #### `GET /reps/me/customers` → `listRepCustomers()`
 Customers in the rep's Sales Team unit (contracts in its `contractIds` scope).
 ```json
-[{ "organizationId": "170fa1d1-...", "name": "Coastline Supermarkets", "contractId": "49ecab7b-...", "customerClass": "Supermarket", "territory": "Southeast", "openQuotes": 2, "lastOrderAt": "2026-12-10T14:00:00Z" }]
+[{ "organizationId": "170fa1d1-...", "name": "Coastline Supermarkets", "contractId": "49ecab7b-...", "customerClass": "Supermarket", "region": "East", "territory": "Sales Territory - Southeast",
+   "units": [{ "id": "180fcb8a-...", "name": "Store 121 - Myrtle Beach, SC", "parentId": "170fa1d1-...", "type": "Buyer Org", "kind": "Store", "path": ["Coastline Supermarkets", "Store 121 - Myrtle Beach, SC"] }],
+   "openQuotes": 2, "pendingApprovals": 1, "lastOrderAt": "2026-12-10T14:00:00Z" }]
 ```
 #### `POST /session/acting-as` → `startActingAs(organizationId)` (**write**, session only)
 Request: `{ "organizationId": "170fa1d1-...", "userId": null }`. Response: `getMe()` shape with `actingAs` set.
@@ -232,7 +283,7 @@ Request: `{ "organizationId": "170fa1d1-...", "userId": null }`. Response: `getM
 #### `GET /approvals?status=pending` → `listApprovals(query)`
 Orders held by a buying policy that the caller can decide.
 ```json
-{ "items": [{ "orderId": "1500123456790-01", "createdAt": "2026-12-12T11:00:00Z", "unitName": "Store 104 - Savannah, GA", "totalCents": 2450000, "reason": "Discount 18% above the 12% limit", "rule": "Discount over limit", "step": 1, "steps": 2, "placedBy": "rep@tidewalk.example" }], "page": 1, "pageSize": 20, "total": 1 }
+{ "items": [{ "orderId": "1500123456790-01", "createdAt": "2026-12-12T11:00:00Z", "organizationName": "Coastline Supermarkets", "unitName": "Store 104 - Savannah, GA", "totalCents": 2450000, "discountPct": 18, "placedBy": "tashamonroe", "placedByRep": "carlosmedina", "reason": "Discount 18% above the 12% limit", "rule": "Discount over limit", "step": 1, "steps": 2, "approval": { "reason": "Discount 18% above the 12% limit", "rule": "Discount over limit", "steps": ["Coastline HQ", "Tidewalk Sales Admin"], "approvedSteps": [] }, "canDecide": true }], "page": 1, "pageSize": 20, "total": 1 }
 ```
 #### `POST /approvals/{orderId}/decision` → `decideApproval(orderId, input)` (**write**)
 Request: `{ "decision": "approve", "note": "OK for the store opening" }` (`approve` | `deny`). Response: `{ "orderId": "...", "status": "approved" | "denied" | "pending-next-step" }`.
@@ -250,7 +301,7 @@ Request: `{ "decision": "approve", "note": "OK for the store opening" }` (`appro
 
 #### `GET /quotas?repId=` → `listQuotas(repId?)`
 ```json
-[{ "repId": "rep-07", "productId": "1101", "productName": "Tidal Wave Slide (new)", "allocated": 600, "used": 240, "remaining": 360 }]
+[{ "repId": "2548c102-...", "repName": "Carlos Medina", "productId": "1101", "productName": "Tidal Wave Slide (new)", "imageUrl": "https://...", "allocated": 600, "used": 240, "remaining": 360 }]
 ```
 #### `POST /quotas/check` → `checkQuota(input)` (read-only)
 Request: `{ "repId": "rep-07", "items": [{ "productId": "1101", "quantity": 400 }] }`
@@ -262,20 +313,46 @@ Request: `{ "repId": "rep-07", "items": [{ "productId": "1101", "quantity": 400 
 
 #### `GET /distribution-centers` → `listDistributionCenters()`
 ```json
-[{ "id": "wh-us-east", "name": "New York DC (East)", "dockId": "dock-us-east", "serves": "East", "zipRanges": [["00000", "69999"]] },
- { "id": "wh-us-west", "name": "Colorado DC (West)", "dockId": "dock-us-west", "serves": "West", "zipRanges": [["70000", "99999"]] }]
+[{ "id": "wh-us-east", "name": "New York DC (East)", "city": "New York", "state": "NY", "dockId": "dock-us-east", "serves": "East", "zipRanges": [["00000", "69999"]] },
+ { "id": "wh-us-west", "name": "Colorado DC (West)", "city": "Denver", "state": "CO", "dockId": "dock-us-west", "serves": "West", "zipRanges": [["70000", "99999"]] }]
 ```
 #### `GET /inventory?skuIds=2001,2002` → `getInventory(skuIds)`
 ```json
 [{ "skuId": "2001", "byWarehouse": { "wh-us-east": 420, "wh-us-west": 180 } }]
 ```
 
+## Per page: BFF calls and fields used
+
+Products (tiles, PDP, search) come from seglobal4's public Intelligent Search in every page; the BFF adds the caller's prices, stock and quotas. Every signed-in page also calls `getMe` (header, account bar, permissions).
+
+| Route | BFF calls | Fields the page renders |
+|---|---|---|
+| `/login` | `signIn` | `token` (cookie only) |
+| every page (header, account bar) | `getMe`, `getContract(me.contractId)` | `user.name/title`, `kind`, `roles`, `resources`, `organization.name`, `orgUnit.name/kind`, `costCenter`, `salesRep.name/email/phone`, `salesTeam.name`, `actingAs.name`; contract `corporateName`, `priceTable`, `paymentTerms`, `creditLimitCents` |
+| `/` home | `listOrders`, `listQuotes`, `listApprovals`, `listQuotas`, `getPriceForSkus` | dashboard counts; order `id/status/statusLabel/totalCents/createdAt`; quote `id/name/status`; approval `orderId/totalCents/reason`; quota `productName/remaining`; tile prices `unitPriceCents/listUnitPriceCents` |
+| `/catalog` | `getPriceForSkus`, `getInventory`, `listShoppingLists` | prices, tier `tierMinQuantity`, stock `byWarehouse`, wishlist membership |
+| `/products/[id]` | `getPriceForSkus` (tier rows), `getInventory`, `listReviews`, `listQuotas`, `listShoppingLists`; writes `addToCart`, `setShoppingListItems` | tiers `unitPriceCents` per quantity break, `byWarehouse`, reviews `average/total/items[].author/location/rating/title/text/createdAt`, quota `remaining` |
+| `/quick-order` | `resolveQuickOrder`; write `addToCart` | `lines[].code/skuId/name/quantity/unitPriceCents`, `errors[].line/code/reason` |
+| `/cart` | `getCart`, `getPriceForSkus`, `checkQuota`, `listAddresses`, `listCostCenters`; writes `placeOrder`, `saveCart`, `createQuote` | cart lines `name/quantity/unitPriceCents/listUnitPriceCents/totalCents`, totals, quota `violations`, address and cost center pickers |
+| `/lists` | `listShoppingLists`, `listSavedCarts`, `getPriceForSkus`; writes `createShoppingList`, `setShoppingListItems`, `addToCart` | list `id/name/createdAt/items`; saved cart `id/name/createdAt/ownerId/items` |
+| `/quotes` | `listQuotes` | `id/name/status/createdAt/expiresAt/createdBy/organizationName/itemCount/requestedDiscountPct/offeredDiscountPct/totalCents/orderId` |
+| `/quotes/[id]` | `getQuote`; writes `submitQuote`, `acknowledgeQuote`, `reviseQuote`, `declineQuote`, `retractQuoteToDraft`, `convertQuoteToCart`, `addQuoteComment` | all of `Quote`: `items[].name/size/quantity/listUnitPriceCents/quotedUnitPriceCents`, `comments[]`, `status`, `version` |
+| `/approvals` | `listApprovals`, `listBuyingPolicies`; write `decideApproval` | `orderId/createdAt/organizationName/unitName/totalCents/discountPct/placedBy/placedByRep/reason/rule/step/steps/approval.approvedSteps/canDecide` |
+| `/assisted` | `listRepCustomers`; writes `startActingAs`, `stopActingAs` | `name/customerClass/region/territory/units/openQuotes/pendingApprovals/lastOrderAt` |
+| `/quotas` | `listQuotas` | `repName/productName/imageUrl/allocated/used/remaining` |
+| `/orders` | `listOrders` | all of `OrderSummary` |
+| `/orders/[id]` | `getOrder`; write `reorder` | `items[]`, `totals`, `history[]`, `packages[].courier/trackingNumber/trackingUrl`, `approval`, `costCenter`, `paymentTerm`, `poNumber`, `warehouseId`, `placedByRep`, `quoteId` |
+| `/orders/[id]/invoice` | `getOrder`, `getInvoice` | invoice `number/issuedAt/amountCents/url`; order lines, totals, organization and unit names |
+| `/organization` | `getOrganization`, `listUnitUsers`, `listCostCenters`, `listAddresses`, `listRoles`, `getContract`, `listBudgets`, `listBuyingPolicies` | units `name/kind/path/address/costCenters/approvalLimitCents/discountLimitPct`, `salesRep`, users `login/name/email/roles`, roles `name/resources`, contract, budgets `name/amountCents/remainingCents/startDate/endDate`, policies `name/effect/approverUnits` |
+| `/distribution` | `listDistributionCenters`, `getOrganization` (region) | `id/name/city/state/serves/zipRanges`, organization `region/distributionCenterId` |
+
 ## Open questions for the BFF owner
 
-1. Auth: is `VtexIdclientAutCookie` forwarding OK, or does the BFF issue its own session (cookie/JWT)? The demo login today picks a persona; with a real VTEX ID login the front would forward the real token.
+1. Auth: proposed above (`POST /auth/login` returns the VTEX ID token, forwarded as `VtexIdclientAutCookie`). If the BFF issues its own session instead, tell us the cookie/header.
 2. Assisted selling: does the BFF use VTEX's call-center/impersonation session, or does it place orders with the rep's token plus the buyer's contract (`X-Acting-As`)?
 3. Quotas (08), shopping lists, saved carts: no public VTEX API (see `VTEX_APIS.md`). Will the BFF persist them (e.g. Master Data custom entities) or answer `501`?
-4. Cost centers: child org units, or accounting-field values (Custom Fields API)? The seed uses child units named `CC-100 ...`.
+4. Cost centers: the account models them as child units named `CC-100 ...` / `CC-200 ...` (a user can belong to one). The BFF derives `kind: "CostCenter"` and `code` from the name unless accounting fields are added later.
+5. Sales rep of an organization: which data links a buyer organization to its rep? Proposal: the customer's contract id in the rep's Sales Team unit `contractIds` scope.
 
 ## Mismatches with the real BFF
 
