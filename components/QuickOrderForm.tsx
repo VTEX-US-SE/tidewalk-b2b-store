@@ -7,7 +7,8 @@ import { quickOrder, type QuickOrderState } from "@/app/actions";
 const box = "rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm focus:border-tide focus:outline-none";
 const primary = "rounded-md bg-tide px-3 py-1.5 text-sm font-medium text-white hover:bg-tide-dark disabled:opacity-50";
 
-export function QuickOrderForm({ compact = false }: { compact?: boolean }) {
+export function QuickOrderForm({ compact = false, examples = [] }: { compact?: boolean; examples?: string[] }) {
+  const ex = examples.length >= 3 ? examples : ["TW-HAR-BLK-W9M8", "TW-HAR-NVY-W10M9", "TW-DUN-SND-W10M9"];
   const [state, action, pending] = useActionState<QuickOrderState | null, FormData>(quickOrder, null);
 
   return (
@@ -15,7 +16,7 @@ export function QuickOrderForm({ compact = false }: { compact?: boolean }) {
       {compact ? (
         <form action={action} className="flex flex-wrap gap-2">
           <label className="sr-only" htmlFor="qo-text">SKU and quantity per line</label>
-          <textarea id="qo-text" name="text" rows={3} placeholder={"TW-HAR-BLK-W9M8, 24\nTW-DUN-SND-W10M9 12"} className={`${box} w-full font-mono`} />
+          <textarea id="qo-text" name="text" rows={3} placeholder={`${ex[0]}, 24\n${ex[2]} 12`} className={`${box} w-full font-mono`} />
           <button className={primary} disabled={pending}>{pending ? "Adding..." : "Add to cart"}</button>
         </form>
       ) : (
@@ -29,13 +30,13 @@ export function QuickOrderForm({ compact = false }: { compact?: boolean }) {
           <form action={action} className="rounded-lg border border-slate-200 bg-white p-4">
             <h2 className="mb-2 text-sm font-semibold">Paste rows</h2>
             <label className="text-xs text-slate-600" htmlFor="qo-paste">One SKU and quantity per line (comma, tab, semicolon or space)</label>
-            <textarea id="qo-paste" name="text" rows={6} required placeholder={"TW-HAR-BLK-W9M8, 24\nTW-HAR-NVY-W10M9\t36\nTW-DUN-SND-W10M9 12"} className={`${box} mt-1 w-full font-mono`} />
+            <textarea id="qo-paste" name="text" rows={6} required placeholder={`${ex[0]}, 24\n${ex[1]}\t36\n${ex[2]} 12`} className={`${box} mt-1 w-full font-mono`} />
             <button className={`${primary} mt-2`} disabled={pending}>Add to cart</button>
           </form>
           <form action={action} className="rounded-lg border border-slate-200 bg-white p-4">
             <h2 className="mb-2 text-sm font-semibold">Enter a SKU</h2>
             <label className="text-xs text-slate-600" htmlFor="qo-sku">SKU</label>
-            <input id="qo-sku" name="sku" required placeholder="TW-HAR-BLK-W9M8" className={`${box} mt-1 w-full font-mono uppercase`} />
+            <input id="qo-sku" name="sku" required placeholder={ex[0]} className={`${box} mt-1 w-full font-mono uppercase`} />
             <label className="mt-2 block text-xs text-slate-600" htmlFor="qo-qty">Quantity</label>
             <input id="qo-qty" name="qty" type="number" min={1} defaultValue={12} className={`${box} mt-1 w-24`} />
             <button className={`${primary} mt-3 block`} disabled={pending}>Add to cart</button>

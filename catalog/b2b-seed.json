@@ -1,0 +1,1318 @@
+{
+  "$comment": "Tidewalk Footwear B2B demo setup. AccountHandler does NOT load this file: it loads only accounthandler-dump/. This file is the input for the B2B setup step after the load (VTEX B2B Organizations, Storefront Permissions, B2B Quotes, price tables, payment rules, Order Authorization) and for the storefront mock. All people, companies, addresses and emails are fictional.",
+  "brand": "Tidewalk Footwear",
+  "company": {
+    "hq": "USA",
+    "revenueLastYearUSD": 815000000,
+    "pairsSoldLastYear": 228700000,
+    "ordersLastYear": 147253,
+    "franchisedStores": 574,
+    "salesReps": 100,
+    "channels": [
+      "Retail - Supermarkets",
+      "Retail - Grocery",
+      "Independent Retail",
+      "Tidewalk Franchise Network"
+    ]
+  },
+  "pocScope": "US only, English and USD. No ERP or payment gateway integration.",
+  "market": {
+    "country": "USA",
+    "currency": "USD",
+    "locale": "en-US",
+    "priceNote": "no conversion: GBP amounts kept as the same numbers in USD (user decision 2026-12-15)"
+  },
+  "pricingProposalSizing": {
+    "ordersPerYear": 147253
+  },
+  "catalogRef": {
+    "dumpFolder": "accounthandler-dump",
+    "products": 131,
+    "skus": 1743,
+    "idNote": "productRefId / skuRefId are the dump RefIds; VTEX ids after the load differ: look up by RefId."
+  },
+  "capabilities": {
+    "01-onboard-organization": [
+      "organizations",
+      "costCenters",
+      "roles",
+      "users"
+    ],
+    "02-catalog-and-prices-by-customer": [
+      "profiles",
+      "organizations[].catalogScope",
+      "priceTables",
+      "paymentTerms"
+    ],
+    "03-find-and-buy": [
+      "volumeTiers",
+      "savedCarts"
+    ],
+    "04-bulk-and-repeat-orders": [
+      "quickOrderCsvExample"
+    ],
+    "05-quotes": [
+      "quotes"
+    ],
+    "06-assisted-selling": [
+      "users[role=sales-rep].assignedOrganizations",
+      "roles[sales-rep]"
+    ],
+    "07-approval-workflow": [
+      "approvalRules",
+      "organizations[].discountLimitPercent"
+    ],
+    "08-quotas-for-new-products": [
+      "newProductQuotas"
+    ],
+    "09-order-tracking": [
+      "orderTracking"
+    ],
+    "10-two-distribution-centers": [
+      "distributionCenters",
+      "organizations[].units[].distributionCenter"
+    ]
+  },
+  "distributionCenters": [
+    {
+      "id": "tw-wh-east",
+      "name": "Tidewalk East DC - New York",
+      "warehouseId": "tw-wh-east",
+      "dockId": "tw-dock-east",
+      "shippingPolicyId": "tw-sp-east",
+      "zipRange": [
+        "00501",
+        "69999"
+      ],
+      "serves": "East"
+    },
+    {
+      "id": "tw-wh-west",
+      "name": "Tidewalk West DC - Colorado",
+      "warehouseId": "tw-wh-west",
+      "dockId": "tw-dock-west",
+      "shippingPolicyId": "tw-sp-west",
+      "zipRange": [
+        "70000",
+        "99950"
+      ],
+      "serves": "West"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "supermarket",
+      "name": "Supermarket",
+      "channel": "Retail - Supermarkets",
+      "priceTableId": "pt-supermarket",
+      "paymentTermIds": [
+        "net-60"
+      ],
+      "discountLimitPercent": 8,
+      "catalogScope": "Core flip flops and kids, packed in cases; no apparel",
+      "categoryIds": [
+        8,
+        17,
+        3,
+        18,
+        19,
+        20,
+        1,
+        2
+      ]
+    },
+    {
+      "id": "grocery-chain",
+      "name": "Grocery Chain",
+      "channel": "Retail - Grocery",
+      "priceTableId": "pt-grocery",
+      "paymentTermIds": [
+        "net-30",
+        "net-60"
+      ],
+      "discountLimitPercent": 10,
+      "catalogScope": "Core flip flops, slides and kids",
+      "categoryIds": [
+        8,
+        10,
+        16,
+        17,
+        3,
+        18,
+        19,
+        20,
+        1,
+        2
+      ]
+    },
+    {
+      "id": "neighborhood-store",
+      "name": "Neighborhood Store",
+      "channel": "Independent Retail",
+      "priceTableId": "pt-neighborhood",
+      "paymentTermIds": [
+        "net-30",
+        "credit-card"
+      ],
+      "discountLimitPercent": 5,
+      "catalogScope": "Full footwear line",
+      "categoryIds": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        16,
+        17,
+        3,
+        18,
+        19,
+        20,
+        1,
+        2
+      ]
+    },
+    {
+      "id": "franchise",
+      "name": "Franchise Store",
+      "channel": "Tidewalk Franchise Network",
+      "priceTableId": "pt-franchise",
+      "paymentTermIds": [
+        "promissory",
+        "net-30"
+      ],
+      "discountLimitPercent": 15,
+      "catalogScope": "Full line incl. swimwear, accessories and new releases",
+      "categoryIds": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        2,
+        13,
+        14,
+        15,
+        16,
+        17,
+        3,
+        18,
+        19,
+        20
+      ]
+    }
+  ],
+  "organizations": [
+    {
+      "id": "org-freshway",
+      "name": "FreshWay Supermarkets",
+      "profile": "supermarket",
+      "taxId": "12-3456789",
+      "region": "East",
+      "salesRepId": "u-rep-ne",
+      "creditLimitUSD": 500000,
+      "units": [
+        {
+          "id": "ou-freshway-hq",
+          "name": "HQ - Newark",
+          "type": "headquarters",
+          "address": {
+            "street": "1 Gateway Center",
+            "city": "Newark",
+            "state": "NJ",
+            "postalCode": "07102",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-east"
+        },
+        {
+          "id": "ou-freshway-0112",
+          "name": "Store #112 - Brooklyn",
+          "type": "store",
+          "address": {
+            "street": "455 5th Ave",
+            "city": "Brooklyn",
+            "state": "NY",
+            "postalCode": "11215",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-east"
+        },
+        {
+          "id": "ou-freshway-0245",
+          "name": "Store #245 - Hartford",
+          "type": "store",
+          "address": {
+            "street": "100 Main St",
+            "city": "Hartford",
+            "state": "CT",
+            "postalCode": "06103",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-east"
+        }
+      ],
+      "priceTableId": "pt-supermarket",
+      "paymentTermIds": [
+        "net-60"
+      ],
+      "discountLimitPercent": 8,
+      "catalogScope": {
+        "profile": "supermarket",
+        "categoryIds": [
+          8,
+          17,
+          3,
+          18,
+          19,
+          20,
+          1,
+          2
+        ],
+        "note": "Core flip flops and kids, packed in cases; no apparel"
+      }
+    },
+    {
+      "id": "org-pacific-grocers",
+      "name": "Pacific Grocers",
+      "profile": "grocery-chain",
+      "taxId": "94-2345678",
+      "region": "West",
+      "salesRepId": "u-rep-pac",
+      "creditLimitUSD": 300000,
+      "units": [
+        {
+          "id": "ou-pacific-hq",
+          "name": "HQ - Sacramento",
+          "type": "headquarters",
+          "address": {
+            "street": "1215 K St",
+            "city": "Sacramento",
+            "state": "CA",
+            "postalCode": "95814",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-west"
+        },
+        {
+          "id": "ou-pacific-sd",
+          "name": "Store - San Diego",
+          "type": "store",
+          "address": {
+            "street": "3780 Mission Blvd",
+            "city": "San Diego",
+            "state": "CA",
+            "postalCode": "92109",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-west"
+        },
+        {
+          "id": "ou-pacific-pdx",
+          "name": "Store - Portland",
+          "type": "store",
+          "address": {
+            "street": "800 SW Broadway",
+            "city": "Portland",
+            "state": "OR",
+            "postalCode": "97205",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-west"
+        }
+      ],
+      "priceTableId": "pt-grocery",
+      "paymentTermIds": [
+        "net-30",
+        "net-60"
+      ],
+      "discountLimitPercent": 10,
+      "catalogScope": {
+        "profile": "grocery-chain",
+        "categoryIds": [
+          8,
+          10,
+          16,
+          17,
+          3,
+          18,
+          19,
+          20,
+          1,
+          2
+        ],
+        "note": "Core flip flops, slides and kids"
+      }
+    },
+    {
+      "id": "org-maple-corner",
+      "name": "Maple Street Corner Market",
+      "profile": "neighborhood-store",
+      "taxId": "36-4567890",
+      "region": "East",
+      "salesRepId": "u-rep-mw",
+      "creditLimitUSD": 15000,
+      "units": [
+        {
+          "id": "ou-maple-main",
+          "name": "Main Store - Evanston",
+          "type": "store",
+          "address": {
+            "street": "1620 Maple Ave",
+            "city": "Evanston",
+            "state": "IL",
+            "postalCode": "60201",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-east"
+        }
+      ],
+      "priceTableId": "pt-neighborhood",
+      "paymentTermIds": [
+        "net-30",
+        "credit-card"
+      ],
+      "discountLimitPercent": 5,
+      "catalogScope": {
+        "profile": "neighborhood-store",
+        "categoryIds": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          16,
+          17,
+          3,
+          18,
+          19,
+          20,
+          1,
+          2
+        ],
+        "note": "Full footwear line"
+      }
+    },
+    {
+      "id": "org-franchise-sunbelt",
+      "name": "Tidewalk Franchise Group - Sunbelt",
+      "profile": "franchise",
+      "taxId": "59-5678901",
+      "region": "East",
+      "salesRepId": "u-rep-se",
+      "creditLimitUSD": 120000,
+      "units": [
+        {
+          "id": "ou-fr-0031",
+          "name": "Franchise #031 - Miami Beach",
+          "type": "store",
+          "address": {
+            "street": "820 Lincoln Rd",
+            "city": "Miami Beach",
+            "state": "FL",
+            "postalCode": "33139",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-east"
+        },
+        {
+          "id": "ou-fr-0058",
+          "name": "Franchise #058 - Savannah",
+          "type": "store",
+          "address": {
+            "street": "22 W Broughton St",
+            "city": "Savannah",
+            "state": "GA",
+            "postalCode": "31401",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-east"
+        }
+      ],
+      "priceTableId": "pt-franchise",
+      "paymentTermIds": [
+        "promissory",
+        "net-30"
+      ],
+      "discountLimitPercent": 15,
+      "catalogScope": {
+        "profile": "franchise",
+        "categoryIds": [
+          1,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          2,
+          13,
+          14,
+          15,
+          16,
+          17,
+          3,
+          18,
+          19,
+          20
+        ],
+        "note": "Full line incl. swimwear, accessories and new releases"
+      }
+    },
+    {
+      "id": "org-franchise-rockies",
+      "name": "Tidewalk Franchise Group - Rockies",
+      "profile": "franchise",
+      "taxId": "84-6789012",
+      "region": "West",
+      "salesRepId": "u-rep-mtn",
+      "creditLimitUSD": 90000,
+      "units": [
+        {
+          "id": "ou-fr-0214",
+          "name": "Franchise #214 - Denver",
+          "type": "store",
+          "address": {
+            "street": "1600 Wynkoop St",
+            "city": "Denver",
+            "state": "CO",
+            "postalCode": "80202",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-west"
+        },
+        {
+          "id": "ou-fr-0267",
+          "name": "Franchise #267 - Salt Lake City",
+          "type": "store",
+          "address": {
+            "street": "50 S Main St",
+            "city": "Salt Lake City",
+            "state": "UT",
+            "postalCode": "84101",
+            "country": "USA"
+          },
+          "distributionCenter": "tw-wh-west"
+        }
+      ],
+      "priceTableId": "pt-franchise",
+      "paymentTermIds": [
+        "promissory",
+        "net-30"
+      ],
+      "discountLimitPercent": 15,
+      "catalogScope": {
+        "profile": "franchise",
+        "categoryIds": [
+          1,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          2,
+          13,
+          14,
+          15,
+          16,
+          17,
+          3,
+          18,
+          19,
+          20
+        ],
+        "note": "Full line incl. swimwear, accessories and new releases"
+      }
+    }
+  ],
+  "costCenters": [
+    {
+      "id": "cc-freshway-hq",
+      "organizationId": "org-freshway",
+      "unitId": "ou-freshway-hq",
+      "name": "HQ - Newark cost center",
+      "budgetUSD": 60000,
+      "address": {
+        "street": "1 Gateway Center",
+        "city": "Newark",
+        "state": "NJ",
+        "postalCode": "07102",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-east"
+    },
+    {
+      "id": "cc-freshway-0112",
+      "organizationId": "org-freshway",
+      "unitId": "ou-freshway-0112",
+      "name": "Store #112 - Brooklyn cost center",
+      "budgetUSD": 20000,
+      "address": {
+        "street": "455 5th Ave",
+        "city": "Brooklyn",
+        "state": "NY",
+        "postalCode": "11215",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-east"
+    },
+    {
+      "id": "cc-freshway-0245",
+      "organizationId": "org-freshway",
+      "unitId": "ou-freshway-0245",
+      "name": "Store #245 - Hartford cost center",
+      "budgetUSD": 20000,
+      "address": {
+        "street": "100 Main St",
+        "city": "Hartford",
+        "state": "CT",
+        "postalCode": "06103",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-east"
+    },
+    {
+      "id": "cc-pacific-hq",
+      "organizationId": "org-pacific-grocers",
+      "unitId": "ou-pacific-hq",
+      "name": "HQ - Sacramento cost center",
+      "budgetUSD": 60000,
+      "address": {
+        "street": "1215 K St",
+        "city": "Sacramento",
+        "state": "CA",
+        "postalCode": "95814",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-west"
+    },
+    {
+      "id": "cc-pacific-sd",
+      "organizationId": "org-pacific-grocers",
+      "unitId": "ou-pacific-sd",
+      "name": "Store - San Diego cost center",
+      "budgetUSD": 20000,
+      "address": {
+        "street": "3780 Mission Blvd",
+        "city": "San Diego",
+        "state": "CA",
+        "postalCode": "92109",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-west"
+    },
+    {
+      "id": "cc-pacific-pdx",
+      "organizationId": "org-pacific-grocers",
+      "unitId": "ou-pacific-pdx",
+      "name": "Store - Portland cost center",
+      "budgetUSD": 20000,
+      "address": {
+        "street": "800 SW Broadway",
+        "city": "Portland",
+        "state": "OR",
+        "postalCode": "97205",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-west"
+    },
+    {
+      "id": "cc-maple-main",
+      "organizationId": "org-maple-corner",
+      "unitId": "ou-maple-main",
+      "name": "Main Store - Evanston cost center",
+      "budgetUSD": 20000,
+      "address": {
+        "street": "1620 Maple Ave",
+        "city": "Evanston",
+        "state": "IL",
+        "postalCode": "60201",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-east"
+    },
+    {
+      "id": "cc-fr-0031",
+      "organizationId": "org-franchise-sunbelt",
+      "unitId": "ou-fr-0031",
+      "name": "Franchise #031 - Miami Beach cost center",
+      "budgetUSD": 20000,
+      "address": {
+        "street": "820 Lincoln Rd",
+        "city": "Miami Beach",
+        "state": "FL",
+        "postalCode": "33139",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-east"
+    },
+    {
+      "id": "cc-fr-0058",
+      "organizationId": "org-franchise-sunbelt",
+      "unitId": "ou-fr-0058",
+      "name": "Franchise #058 - Savannah cost center",
+      "budgetUSD": 20000,
+      "address": {
+        "street": "22 W Broughton St",
+        "city": "Savannah",
+        "state": "GA",
+        "postalCode": "31401",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-east"
+    },
+    {
+      "id": "cc-fr-0214",
+      "organizationId": "org-franchise-rockies",
+      "unitId": "ou-fr-0214",
+      "name": "Franchise #214 - Denver cost center",
+      "budgetUSD": 20000,
+      "address": {
+        "street": "1600 Wynkoop St",
+        "city": "Denver",
+        "state": "CO",
+        "postalCode": "80202",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-west"
+    },
+    {
+      "id": "cc-fr-0267",
+      "organizationId": "org-franchise-rockies",
+      "unitId": "ou-fr-0267",
+      "name": "Franchise #267 - Salt Lake City cost center",
+      "budgetUSD": 20000,
+      "address": {
+        "street": "50 S Main St",
+        "city": "Salt Lake City",
+        "state": "UT",
+        "postalCode": "84101",
+        "country": "USA"
+      },
+      "distributionCenter": "tw-wh-west"
+    }
+  ],
+  "roles": [
+    {
+      "id": "org-admin",
+      "name": "Organization Manager",
+      "permissions": [
+        "manage-users",
+        "manage-units",
+        "manage-cost-centers",
+        "approve-orders",
+        "approve-quotes",
+        "buy",
+        "view-all-orders"
+      ]
+    },
+    {
+      "id": "approver",
+      "name": "Approver",
+      "permissions": [
+        "approve-orders",
+        "view-all-orders",
+        "buy"
+      ]
+    },
+    {
+      "id": "buyer",
+      "name": "Buyer",
+      "permissions": [
+        "buy",
+        "create-quotes",
+        "saved-carts",
+        "view-own-orders"
+      ]
+    },
+    {
+      "id": "sales-rep",
+      "name": "Sales Representative (internal)",
+      "permissions": [
+        "impersonate-buyer",
+        "create-quotes",
+        "negotiate-quotes",
+        "place-order-for-buyer",
+        "view-assigned-orgs",
+        "allocate-new-product-quota"
+      ]
+    },
+    {
+      "id": "sales-admin",
+      "name": "Sales Admin (internal)",
+      "permissions": [
+        "approve-quotes",
+        "approve-orders",
+        "manage-price-tables",
+        "manage-quotas",
+        "view-all-orders"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "u-freshway-avery",
+      "name": "Avery Brooks",
+      "email": "avery.brooks@freshway.example.com",
+      "organizationId": "org-freshway",
+      "costCenterId": "cc-freshway-hq",
+      "role": "org-admin"
+    },
+    {
+      "id": "u-freshway-jordan",
+      "name": "Jordan Reyes",
+      "email": "jordan.reyes@freshway.example.com",
+      "organizationId": "org-freshway",
+      "costCenterId": "cc-freshway-hq",
+      "role": "approver"
+    },
+    {
+      "id": "u-freshway-casey",
+      "name": "Casey Morgan",
+      "email": "casey.morgan@freshway.example.com",
+      "organizationId": "org-freshway",
+      "costCenterId": "cc-freshway-0112",
+      "role": "buyer"
+    },
+    {
+      "id": "u-freshway-taylor",
+      "name": "Taylor Kim",
+      "email": "taylor.kim@freshway.example.com",
+      "organizationId": "org-freshway",
+      "costCenterId": "cc-freshway-0245",
+      "role": "buyer"
+    },
+    {
+      "id": "u-pacific-grocers-riley",
+      "name": "Riley Chen",
+      "email": "riley.chen@pacific-grocers.example.com",
+      "organizationId": "org-pacific-grocers",
+      "costCenterId": "cc-pacific-hq",
+      "role": "org-admin"
+    },
+    {
+      "id": "u-pacific-grocers-sam",
+      "name": "Sam Patel",
+      "email": "sam.patel@pacific-grocers.example.com",
+      "organizationId": "org-pacific-grocers",
+      "costCenterId": "cc-pacific-sd",
+      "role": "buyer"
+    },
+    {
+      "id": "u-pacific-grocers-morgan",
+      "name": "Morgan Lee",
+      "email": "morgan.lee@pacific-grocers.example.com",
+      "organizationId": "org-pacific-grocers",
+      "costCenterId": "cc-pacific-pdx",
+      "role": "buyer"
+    },
+    {
+      "id": "u-maple-corner-drew",
+      "name": "Drew Allen",
+      "email": "drew.allen@maple-corner.example.com",
+      "organizationId": "org-maple-corner",
+      "costCenterId": "cc-maple-main",
+      "role": "org-admin"
+    },
+    {
+      "id": "u-franchise-sunbelt-jamie",
+      "name": "Jamie Fox",
+      "email": "jamie.fox@franchise-sunbelt.example.com",
+      "organizationId": "org-franchise-sunbelt",
+      "costCenterId": "cc-fr-0031",
+      "role": "org-admin"
+    },
+    {
+      "id": "u-franchise-sunbelt-quinn",
+      "name": "Quinn Harper",
+      "email": "quinn.harper@franchise-sunbelt.example.com",
+      "organizationId": "org-franchise-sunbelt",
+      "costCenterId": "cc-fr-0058",
+      "role": "buyer"
+    },
+    {
+      "id": "u-franchise-rockies-robin",
+      "name": "Robin Hayes",
+      "email": "robin.hayes@franchise-rockies.example.com",
+      "organizationId": "org-franchise-rockies",
+      "costCenterId": "cc-fr-0214",
+      "role": "org-admin"
+    },
+    {
+      "id": "u-franchise-rockies-skyler",
+      "name": "Skyler Grant",
+      "email": "skyler.grant@franchise-rockies.example.com",
+      "organizationId": "org-franchise-rockies",
+      "costCenterId": "cc-fr-0267",
+      "role": "buyer"
+    },
+    {
+      "id": "u-rep-ne",
+      "name": "Alex Rivera",
+      "email": "alex.rivera@tidewalk.example.com",
+      "territory": "Northeast (NY, NJ, MA, CT, PA)",
+      "organizationId": null,
+      "role": "sales-rep",
+      "assignedOrganizations": [
+        "org-freshway"
+      ]
+    },
+    {
+      "id": "u-rep-se",
+      "name": "Brooke Nguyen",
+      "email": "brooke.nguyen@tidewalk.example.com",
+      "territory": "Southeast (FL, GA, SC, NC)",
+      "organizationId": null,
+      "role": "sales-rep",
+      "assignedOrganizations": [
+        "org-franchise-sunbelt"
+      ]
+    },
+    {
+      "id": "u-rep-mw",
+      "name": "Marcus Webb",
+      "email": "marcus.webb@tidewalk.example.com",
+      "territory": "Midwest (IL, OH, MI, WI)",
+      "organizationId": null,
+      "role": "sales-rep",
+      "assignedOrganizations": [
+        "org-maple-corner"
+      ]
+    },
+    {
+      "id": "u-rep-mtn",
+      "name": "Chris Novak",
+      "email": "chris.novak@tidewalk.example.com",
+      "territory": "Mountain (CO, UT, AZ, NM)",
+      "organizationId": null,
+      "role": "sales-rep",
+      "assignedOrganizations": [
+        "org-franchise-rockies"
+      ]
+    },
+    {
+      "id": "u-rep-pac",
+      "name": "Dana Ortiz",
+      "email": "dana.ortiz@tidewalk.example.com",
+      "territory": "Pacific (CA, OR, WA)",
+      "organizationId": null,
+      "role": "sales-rep",
+      "assignedOrganizations": [
+        "org-pacific-grocers"
+      ]
+    },
+    {
+      "id": "u-sales-admin",
+      "name": "Pat Quinn",
+      "email": "pat.quinn@tidewalk.example.com",
+      "organizationId": null,
+      "role": "sales-admin"
+    }
+  ],
+  "priceTables": [
+    {
+      "id": "pt-supermarket",
+      "name": "Supermarket - Contract",
+      "profile": "supermarket",
+      "rule": {
+        "type": "percent-off-base",
+        "percent": 52
+      }
+    },
+    {
+      "id": "pt-grocery",
+      "name": "Grocery Chain - Wholesale",
+      "profile": "grocery-chain",
+      "rule": {
+        "type": "percent-off-base",
+        "percent": 48
+      }
+    },
+    {
+      "id": "pt-neighborhood",
+      "name": "Neighborhood Store - Wholesale",
+      "profile": "neighborhood-store",
+      "rule": {
+        "type": "percent-off-base",
+        "percent": 40
+      }
+    },
+    {
+      "id": "pt-franchise",
+      "name": "Franchise - Network Cost",
+      "profile": "franchise",
+      "rule": {
+        "type": "percent-off-base",
+        "percent": 55
+      },
+      "overrides": [
+        {
+          "productRefId": "1",
+          "name": "Tidewalk Bikini Top Triangle Tucano",
+          "fixedPriceUSD": 13.96
+        },
+        {
+          "productRefId": "2",
+          "name": "Tidewalk Bikini Top Triangle Lurex",
+          "fixedPriceUSD": 13.96
+        },
+        {
+          "productRefId": "3",
+          "name": "Tidewalk Bikini Bottom Classic Fit",
+          "fixedPriceUSD": 13.96
+        },
+        {
+          "productRefId": "4",
+          "name": "Tidewalk Swimsuit Logomania",
+          "fixedPriceUSD": 19.96
+        },
+        {
+          "productRefId": "5",
+          "name": "Tidewalk Bikini Top Scoop Animal Print",
+          "fixedPriceUSD": 13.96
+        }
+      ]
+    }
+  ],
+  "paymentTerms": [
+    {
+      "id": "net-30",
+      "name": "Net 30",
+      "type": "promissory",
+      "days": 30
+    },
+    {
+      "id": "net-60",
+      "name": "Net 60",
+      "type": "promissory",
+      "days": 60
+    },
+    {
+      "id": "promissory",
+      "name": "Invoice on delivery",
+      "type": "promissory",
+      "days": 0
+    },
+    {
+      "id": "credit-card",
+      "name": "Corporate credit card",
+      "type": "card",
+      "days": 0
+    }
+  ],
+  "volumeTiers": [
+    {
+      "minQuantity": 12,
+      "percentOff": 3,
+      "label": "1 case (12 pairs)"
+    },
+    {
+      "minQuantity": 48,
+      "percentOff": 6,
+      "label": "4+ cases"
+    },
+    {
+      "minQuantity": 144,
+      "percentOff": 10,
+      "label": "12+ cases"
+    },
+    {
+      "minQuantity": 600,
+      "percentOff": 15,
+      "label": "50+ cases"
+    }
+  ],
+  "approvalRules": [
+    {
+      "id": "ap-discount",
+      "name": "Discount above the organization limit",
+      "condition": "manualDiscountPercent > organization.discountLimitPercent",
+      "approverRole": "sales-admin"
+    },
+    {
+      "id": "ap-order-value",
+      "name": "Order over the cost center budget share",
+      "condition": "orderTotalUSD > 10000",
+      "approverRole": "approver",
+      "fallbackRole": "org-admin"
+    },
+    {
+      "id": "ap-quote",
+      "name": "Quote negotiation",
+      "condition": "quote.status == \"pending-seller\"",
+      "approverRole": "sales-admin"
+    }
+  ],
+  "newProductQuotas": {
+    "newProducts": [
+      {
+        "productRefId": "23",
+        "name": "Tidewalk Top Bordado Flor"
+      },
+      {
+        "productRefId": "35",
+        "name": "Tidewalk Top Scrunchie"
+      },
+      {
+        "productRefId": "36",
+        "name": "Tidewalk Zellerfeld Top Toe Mule"
+      },
+      {
+        "productRefId": "37",
+        "name": "Tidewalk Zellerfeld Top Toe Mule - More Colors"
+      },
+      {
+        "productRefId": "44",
+        "name": "Tidewalk Brasil Twist"
+      },
+      {
+        "productRefId": "45",
+        "name": "Tidewalk Top Caju Safari"
+      },
+      {
+        "productRefId": "52",
+        "name": "Tidewalk Top KidSuper Turf Pitch"
+      },
+      {
+        "productRefId": "54",
+        "name": "Tidewalk Square Velvet"
+      },
+      {
+        "productRefId": "64",
+        "name": "Tidewalk Top KidSuper Runner"
+      },
+      {
+        "productRefId": "65",
+        "name": "Tidewalk Top KidSuper Camo"
+      },
+      {
+        "productRefId": "80",
+        "name": "Tidewalk Top KidSuper Soccer"
+      },
+      {
+        "productRefId": "81",
+        "name": "Tidewalk Aqua Metallic"
+      },
+      {
+        "productRefId": "83",
+        "name": "Tidewalk Aqua Glow"
+      },
+      {
+        "productRefId": "90",
+        "name": "Tidewalk Aqua"
+      },
+      {
+        "productRefId": "92",
+        "name": "Tidewalk Slide Strap"
+      },
+      {
+        "productRefId": "94",
+        "name": "Tidewalk Origine IV Fall"
+      },
+      {
+        "productRefId": "95",
+        "name": "Tidewalk Kids Fluffy"
+      },
+      {
+        "productRefId": "108",
+        "name": "Tidewalk Top Vini Jr. Street"
+      },
+      {
+        "productRefId": "112",
+        "name": "Tidewalk Kids Flores"
+      },
+      {
+        "productRefId": "113",
+        "name": "Tidewalk Kids Slim Glitter Trendy"
+      },
+      {
+        "productRefId": "114",
+        "name": "Tidewalk Kids Fantasy"
+      },
+      {
+        "productRefId": "117",
+        "name": "Tidewalk Kids Minecraft"
+      },
+      {
+        "productRefId": "119",
+        "name": "Tidewalk Kids Disney"
+      },
+      {
+        "productRefId": "123",
+        "name": "Tidewalk Kids Bluey"
+      },
+      {
+        "productRefId": "124",
+        "name": "Tidewalk Kids Top Marvel II"
+      },
+      {
+        "productRefId": "128",
+        "name": "Tidewalk Baby Disney Classics II"
+      },
+      {
+        "productRefId": "129",
+        "name": "Tidewalk Baby Peppa Pig"
+      }
+    ],
+    "rule": "Each sales rep may allocate at most `pairsPerRep` pairs of each new product across their assigned organizations until the release date.",
+    "allocations": [
+      {
+        "salesRepId": "u-rep-ne",
+        "pairsPerRep": 72,
+        "minPerOrganization": 24
+      },
+      {
+        "salesRepId": "u-rep-se",
+        "pairsPerRep": 72,
+        "minPerOrganization": 24
+      },
+      {
+        "salesRepId": "u-rep-mw",
+        "pairsPerRep": 72,
+        "minPerOrganization": 24
+      },
+      {
+        "salesRepId": "u-rep-mtn",
+        "pairsPerRep": 72,
+        "minPerOrganization": 24
+      },
+      {
+        "salesRepId": "u-rep-pac",
+        "pairsPerRep": 72,
+        "minPerOrganization": 24
+      }
+    ],
+    "scaleNote": "The real network has 100 reps (one US territory each); 5 are seeded for the demo."
+  },
+  "quotes": [
+    {
+      "id": "q-1001",
+      "organizationId": "org-pacific-grocers",
+      "costCenterId": "cc-pacific-sd",
+      "createdBy": "u-pacific-grocers-sam",
+      "status": "pending-seller",
+      "requestedDiscountPercent": 15,
+      "items": [
+        {
+          "skuRefId": "1",
+          "name": "Tidewalk Bikini Top Triangle Tucano Rose XS",
+          "quantity": 24
+        },
+        {
+          "skuRefId": "2",
+          "name": "Tidewalk Bikini Top Triangle Tucano Rose S",
+          "quantity": 24
+        },
+        {
+          "skuRefId": "3",
+          "name": "Tidewalk Bikini Top Triangle Tucano Rose M",
+          "quantity": 24
+        },
+        {
+          "skuRefId": "4",
+          "name": "Tidewalk Bikini Top Triangle Tucano Rose L",
+          "quantity": 24
+        },
+        {
+          "skuRefId": "5",
+          "name": "Tidewalk Bikini Top Triangle Tucano Rose XL",
+          "quantity": 24
+        },
+        {
+          "skuRefId": "6",
+          "name": "Tidewalk Bikini Top Triangle Lurex Lime Green XS",
+          "quantity": 24
+        }
+      ],
+      "notes": [
+        {
+          "by": "u-pacific-grocers-sam",
+          "text": "Opening order for the summer season, can we do 15%?"
+        }
+      ]
+    }
+  ],
+  "savedCarts": [
+    {
+      "id": "cart-1",
+      "name": "Weekly replenishment - Brooklyn #112",
+      "organizationId": "org-freshway",
+      "costCenterId": "cc-freshway-0112",
+      "ownerId": "u-freshway-casey",
+      "items": [
+        {
+          "skuRefId": "7",
+          "name": "Tidewalk Bikini Top Triangle Lurex Lime Green S",
+          "quantity": 12
+        },
+        {
+          "skuRefId": "8",
+          "name": "Tidewalk Bikini Top Triangle Lurex Lime Green M",
+          "quantity": 12
+        },
+        {
+          "skuRefId": "9",
+          "name": "Tidewalk Bikini Top Triangle Lurex Lime Green L",
+          "quantity": 12
+        },
+        {
+          "skuRefId": "10",
+          "name": "Tidewalk Bikini Top Triangle Lurex Lime Green XL",
+          "quantity": 12
+        },
+        {
+          "skuRefId": "11",
+          "name": "Tidewalk Bikini Bottom Classic Fit Lime Green XS",
+          "quantity": 12
+        },
+        {
+          "skuRefId": "12",
+          "name": "Tidewalk Bikini Bottom Classic Fit Lime Green S",
+          "quantity": 12
+        },
+        {
+          "skuRefId": "13",
+          "name": "Tidewalk Bikini Bottom Classic Fit Lime Green M",
+          "quantity": 12
+        },
+        {
+          "skuRefId": "14",
+          "name": "Tidewalk Bikini Bottom Classic Fit Lime Green L",
+          "quantity": 12
+        }
+      ]
+    }
+  ],
+  "quickOrderCsvExample": "sku_ref_id,quantity\n15,12\n16,12\n17,12\n18,12\n19,12\n20,12\n",
+  "orderTracking": {
+    "statuses": [
+      "pending-approval",
+      "approved",
+      "handling",
+      "invoiced",
+      "shipped",
+      "delivered"
+    ],
+    "carrierTrackingUrlTemplate": "https://tracking.example.com/{trackingNumber}",
+    "invoiceVisibleTo": [
+      "buyer",
+      "org-admin",
+      "sales-rep",
+      "sales-admin"
+    ]
+  }
+}

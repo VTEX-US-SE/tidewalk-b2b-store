@@ -17,6 +17,8 @@ export interface Sku {
   size: string;
   /** Units on hand per distribution center. */
   stock: { east: number; west: number };
+  /** Image URLs for this SKU's color, main image first. */
+  images?: string[];
 }
 
 export interface Review {
@@ -30,19 +32,15 @@ export interface Review {
 
 export type CustomerProfile = "Supermarket" | "Grocery Chain" | "Neighborhood Store" | "Franchise Store";
 
-export type Category =
-  | "Flip Flops"
-  | "Sandals"
-  | "Slides"
-  | "Espadrilles"
-  | "Slippers"
-  | "Swimwear"
-  | "Accessories";
+/** Category name, e.g. "Flip Flops", "Sandals", "Swimwear". */
+export type Category = string;
 
 export interface Product {
   id: string;
   name: string;
   category: Category;
+  /** Top-level department: "Women", "Men" or "Kids". */
+  department?: string;
   /** e.g. "Board Shorts" under Swimwear, "Beach Towels" under Accessories. */
   subcategory?: string;
   description: string;
@@ -186,7 +184,7 @@ export interface Order {
   paymentTerm: string;
   status: OrderStatus;
   distributionCenterId: string;
-  approval?: { reason: string; decidedBy?: string; decidedAt?: string };
+  approval?: { reason: string; decidedBy?: string; decidedAt?: string; approverRoles?: ApproverRole[] };
   tracking?: { carrier: string; number: string; url: string };
   invoice?: Invoice;
   history: OrderEvent[];
@@ -233,6 +231,8 @@ export interface DistributionCenter {
   city: string;
   state: string;
   serves: "East" | "West";
+  /** Inclusive 5-digit ZIP range this DC serves (VTEX shipping policy by ZIP range). */
+  zipRange?: [string, string];
 }
 
 export interface QuotaAllocation {
@@ -241,3 +241,6 @@ export interface QuotaAllocation {
   /** Pairs allocated to the rep for the season. */
   allocated: number;
 }
+
+/** Who works a held order: the buyer organization's approver, or Tidewalk's internal sales admin. */
+export type ApproverRole = "org-approver" | "sales-admin";

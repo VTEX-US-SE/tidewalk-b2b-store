@@ -8,7 +8,7 @@ import { getData } from "./data";
 import { demo, nextId } from "./data/demo-store";
 import { mockProductBySku } from "./data/mock-adapter";
 import type { CatalogQuery } from "./data/port";
-import { distributionCenters, organizations, quotaAllocations, users } from "./mock/seed";
+import { world } from "./mock/world";
 import type { BuyerContext, Session } from "./session";
 
 export function catalogQuery(ctx: BuyerContext, extra: Partial<CatalogQuery> = {}): CatalogQuery {
@@ -54,14 +54,14 @@ export async function priceCart(ctx: BuyerContext, lines: CartLine[], discountPc
 }
 
 export function repForOrganization(orgId: string): User | null {
-  const org = organizations.find((o) => o.id === orgId);
-  return users.find((u) => u.id === org?.salesRepId) ?? null;
+  const org = world().organizations.find((o) => o.id === orgId);
+  return world().users.find((u) => u.id === org?.salesRepId) ?? null;
 }
 
 /** Pairs of a new product consumed by a rep's customers (season baseline + live orders not rejected). */
 export function quotaUsed(repId: string, productId: string): number {
   const s = demo();
-  const rep = users.find((u) => u.id === repId);
+  const rep = world().users.find((u) => u.id === repId);
   const orgs = new Set(rep?.accountIds ?? []);
   const live = s.orders
     .filter((o) => orgs.has(o.organizationId) && o.status !== "rejected")
@@ -72,7 +72,7 @@ export function quotaUsed(repId: string, productId: string): number {
 }
 
 export function quotaFor(repId: string, productId: string) {
-  const allocation = quotaAllocations.find((a) => a.repId === repId && a.productId === productId);
+  const allocation = world().quotaAllocations.find((a) => a.repId === repId && a.productId === productId);
   if (!allocation) return null;
   return quotaStatus(allocation.allocated, quotaUsed(repId, productId));
 }
@@ -87,7 +87,7 @@ export function quotaViolations(orgId: string, lines: CartLine[], products: Map<
   const problems: { productId: string; productName: string; message: string }[] = [];
   for (const [productId, qty] of byProduct) {
     const name = products.get(productId)?.name ?? productId;
-    const allocation = rep ? quotaAllocations.find((a) => a.repId === rep.id && a.productId === productId) : undefined;
+    const allocation = rep ? world().quotaAllocations.find((a) => a.repId === rep.id && a.productId === productId) : undefined;
     if (!rep || !allocation) {
       problems.push({ productId, productName: name, message: "No allocation for this new product" });
       continue;
@@ -99,7 +99,7 @@ export function quotaViolations(orgId: string, lines: CartLine[], products: Map<
 }
 
 export function dcForUnit(unit: OrgUnit) {
-  return routeToDc(distributionCenters, { state: unit.address.state, zip: unit.address.zip });
+  return routeToDc(world().distributionCenters, { state: unit.address.state, zip: unit.address.zip });
 }
 
 export type PlaceResult = { ok: true; order: Order } | { ok: false; errors: string[] };
@@ -181,7 +181,7 @@ export function deliveryView(unit: OrgUnit) {
   const home: DcKey = route?.region === "West" ? "west" : "east";
   return {
     home,
-    homeDc: distributionCenters.find((d) => d.serves === (home === "west" ? "West" : "East"))!,
+    homeDc: world().distributionCenters.find((d) => d.serves === (home === "west" ? "West" : "East"))!,
     eta: (dc: DcKey) => (dc === home ? "2-3 business days" : "5-7 business days"),
   };
 }

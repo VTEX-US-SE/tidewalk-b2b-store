@@ -4,7 +4,7 @@ import { acceptQuote, addQuoteNote, counterQuote, declineQuote, requestChanges, 
 import { Alert, Badge, Card, PageHeader, QuoteStatusBadge, btn, input } from "@/components/ui";
 import { evaluateApproval } from "@/lib/domain/approval";
 import { formatDateTime, formatUsd } from "@/lib/format";
-import { organizations, users } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 import { str, type IdParams, type SearchParams } from "@/lib/params";
 import { buyerContextForQuote } from "@/lib/quote-pricing";
 import { visibleQuotes } from "@/lib/quotes";
@@ -20,7 +20,7 @@ export default async function QuotePage({ params, searchParams }: { params: IdPa
   const priced = await buyerContextForQuote(q);
   const asked = await buyerContextForQuote(q, q.requestedDiscountPct);
   const tier = await buyerContextForQuote(q, 0);
-  const org = organizations.find((o) => o.id === q.organizationId);
+  const org = world().organizations.find((o) => o.id === q.organizationId);
   const isRep = s.can.sell && s.user.accountIds?.includes(q.organizationId);
   const buyerSide = !isRep && (s.user.organizationId === q.organizationId);
   const repActing = s.isImpersonating && s.buyer?.organizationId === q.organizationId;
@@ -34,7 +34,7 @@ export default async function QuotePage({ params, searchParams }: { params: IdPa
       <PageHeader
         capability="Capability 5 · Quotes"
         title={q.name}
-        subtitle={<span className="flex flex-wrap items-center gap-2"><QuoteStatusBadge status={q.status} /> {q.id} · {org?.name} · created by {users.find((u) => u.id === q.createdBy)?.name}</span>}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><QuoteStatusBadge status={q.status} /> {q.id} · {org?.name} · created by {world().users.find((u) => u.id === q.createdBy)?.name}</span>}
       />
       {str(sp.error) ? <Alert tone="red">{str(sp.error)}</Alert> : null}
 
@@ -60,7 +60,7 @@ export default async function QuotePage({ params, searchParams }: { params: IdPa
           <Card title="Negotiation">
             <ol className="space-y-3">
               {q.notes.map((n, i) => {
-                const author = users.find((u) => u.id === n.by);
+                const author = world().users.find((u) => u.id === n.by);
                 const fromRep = author?.roles.includes("sales-rep");
                 return (
                   <li key={i} className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${fromRep ? "ml-auto bg-teal-50" : "bg-slate-100"}`}>

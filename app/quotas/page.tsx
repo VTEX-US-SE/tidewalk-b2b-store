@@ -4,7 +4,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { quotaFor } from "@/lib/commerce";
 import { demo } from "@/lib/data/demo-store";
 import { catalogProducts } from "@/lib/mock/catalog";
-import { organizations, quotaAllocations, users } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 import { getSession } from "@/lib/session";
 
 export const metadata = { title: "New-product quotas" };
@@ -12,7 +12,7 @@ export const metadata = { title: "New-product quotas" };
 export default async function QuotasPage() {
   const s = await getSession();
   if (!s) redirect("/login");
-  const reps = users.filter((u) => u.roles.includes("sales-rep") && (s.user.roles.includes("ops") || u.id === s.user.id || u.accountIds?.includes(s.user.organizationId ?? "")));
+  const reps = world().users.filter((u) => u.roles.includes("sales-rep") && (s.user.roles.includes("ops") || u.id === s.user.id || u.accountIds?.includes(s.user.organizationId ?? "")));
   const productName = (id: string) => catalogProducts().products.find((p) => p.id === id)?.name ?? id;
 
   return (
@@ -28,10 +28,10 @@ export default async function QuotasPage() {
             <table className="dense w-full text-sm">
               <thead><tr><th>Style</th><th className="num">Allocated</th><th className="num">Used</th><th className="num">Left</th><th>Used by account</th></tr></thead>
               <tbody>
-                {quotaAllocations.filter((a) => a.repId === rep.id).map((a) => {
+                {world().quotaAllocations.filter((a) => a.repId === rep.id).map((a) => {
                   const q = quotaFor(rep.id, a.productId)!;
                   const byOrg = (rep.accountIds ?? []).map((orgId) => ({
-                    org: organizations.find((o) => o.id === orgId)?.name,
+                    org: world().organizations.find((o) => o.id === orgId)?.name,
                     qty: demo().orders.filter((o) => o.organizationId === orgId && o.status !== "rejected").flatMap((o) => o.lines).filter((l) => l.productId === a.productId).reduce((n, l) => n + l.quantity, 0),
                   }));
                   const pct = q.allocated ? Math.min(100, (q.used / q.allocated) * 100) : 100;

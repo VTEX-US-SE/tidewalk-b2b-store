@@ -5,7 +5,7 @@ import { Alert, Badge, Card, OrderStatusBadge, PageHeader, btn } from "@/compone
 import { visibleOrders } from "@/lib/commerce";
 import type { OrderStatus } from "@/lib/domain/types";
 import { formatDateTime, formatUsd } from "@/lib/format";
-import { distributionCenters, organizations, orgUnits, users } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 import { str, type IdParams, type SearchParams } from "@/lib/params";
 import { getSession } from "@/lib/session";
 
@@ -24,11 +24,11 @@ export default async function OrderPage({ params, searchParams }: { params: IdPa
   const sp = await searchParams;
   const o = visibleOrders(s).find((x) => x.id === id);
   if (!o) notFound();
-  const unit = orgUnits.find((u) => u.id === o.orgUnitId);
-  const org = organizations.find((x) => x.id === o.organizationId);
-  const dc = distributionCenters.find((d) => d.id === o.distributionCenterId);
-  const placer = users.find((u) => u.id === o.placedBy);
-  const rep = users.find((u) => u.id === o.placedByRepId);
+  const unit = world().orgUnits.find((u) => u.id === o.orgUnitId);
+  const org = world().organizations.find((x) => x.id === o.organizationId);
+  const dc = world().distributionCenters.find((d) => d.id === o.distributionCenterId);
+  const placer = world().users.find((u) => u.id === o.placedBy);
+  const rep = world().users.find((u) => u.id === o.placedByRepId);
   const reached = new Set(o.history.map((h) => h.status));
   const costCenter = unit?.costCenters.find((c) => c.id === o.costCenterId);
 
@@ -120,7 +120,7 @@ export default async function OrderPage({ params, searchParams }: { params: IdPa
           {o.approval ? (
             <Card title="Approval">
               <p className="text-sm">{o.approval.reason}</p>
-              {o.approval.decidedBy ? <p className="mt-1 text-xs text-slate-500">Decided by {users.find((u) => u.id === o.approval?.decidedBy)?.name} on {formatDateTime(o.approval.decidedAt!)}</p> : null}
+              {o.approval.decidedBy ? <p className="mt-1 text-xs text-slate-500">Decided by {world().users.find((u) => u.id === o.approval?.decidedBy)?.name} on {formatDateTime(o.approval.decidedAt!)}</p> : null}
             </Card>
           ) : null}
         </aside>

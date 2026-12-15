@@ -1,8 +1,8 @@
-import type { OrgUnit } from "./types";
+import type { ApproverRole, OrgUnit } from "./types";
 
 export type ApprovalDecision =
-  | { outcome: "auto-approved"; reasons: [] }
-  | { outcome: "pending-approval"; reasons: string[] };
+  | { outcome: "auto-approved"; reasons: []; approverRoles: [] }
+  | { outcome: "pending-approval"; reasons: string[]; approverRoles: ApproverRole[] };
 
 export interface ApprovalInput {
   /** Order total after discounts, in cents. */
@@ -21,13 +21,20 @@ export function evaluateApproval(
   unit: Pick<OrgUnit, "approvalLimit" | "discountLimitPct">,
 ): ApprovalDecision {
   const reasons: string[] = [];
+  const approverRoles: ApproverRole[] = [];
+  // Rule ap-order-value: worked by the buyer organization's approver.
   if (input.total > unit.approvalLimit) {
-    reasons.push(`Order total ${usd(input.total)} exceeds the unit limit of ${usd(unit.approvalLimit)}`);
+    reasons.push(`Order total ${usd(input.total)} is over the ${usd(unit.approvalLimit)} order limit`);
+    approverRoles.push("org-approver");
   }
+  // Rule ap-discount: worked by Tidewalk's sales admin.
   if (input.discountPct > unit.discountLimitPct) {
-    reasons.push(`Discount ${input.discountPct.toFixed(1)}% exceeds the ${unit.discountLimitPct}% discount limit`);
+    reasons.push(`Discount ${input.discountPct.toFixed(1)}% is over the ${unit.discountLimitPct}% discount limit`);
+    approverRoles.push("sales-admin");
   }
-  return reasons.length === 0 ? { outcome: "auto-approved", reasons: [] } : { outcome: "pending-approval", reasons };
+  return reasons.length === 0
+    ? { outcome: "auto-approved", reasons: [], approverRoles: [] }
+    : { outcome: "pending-approval", reasons, approverRoles };
 }
 
 /** Effective discount percent of a priced order versus list prices. */

@@ -10,7 +10,7 @@ import { normalizeTiers, tierSavingsPct } from "@/lib/domain/pricing";
 import { formatDate, formatUsd } from "@/lib/format";
 import { str, type IdParams, type SearchParams } from "@/lib/params";
 import { getSession } from "@/lib/session";
-import { distributionCenters } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 
 export default async function ProductPage({ params, searchParams }: { params: IdParams; searchParams: SearchParams }) {
   const s = await getSession();
@@ -126,7 +126,7 @@ export default async function ProductPage({ params, searchParams }: { params: Id
             <table className="dense w-full text-sm">
               <thead><tr><th>Distribution center</th><th className="num">Units</th><th>ETA to {ctx.unit.address.city}</th></tr></thead>
               <tbody>
-                {distributionCenters.map((dc) => {
+                {world().distributionCenters.map((dc) => {
                   const key = dc.serves === "West" ? "west" : "east";
                   return (
                     <tr key={dc.id}>

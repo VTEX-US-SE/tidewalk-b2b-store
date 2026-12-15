@@ -4,7 +4,7 @@ import { Card, PageHeader, QuoteStatusBadge } from "@/components/ui";
 import { buyerContextForQuote } from "@/lib/quote-pricing";
 import { visibleQuotes } from "@/lib/quotes";
 import { formatDate, formatUsd } from "@/lib/format";
-import { organizations, users } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 import { getSession } from "@/lib/session";
 
 export const metadata = { title: "Quotes" };
@@ -34,13 +34,13 @@ export default async function QuotesPage() {
                 return (
                   <tr key={q.id}>
                     <td><Link href={`/quotes/${q.id}`} className="font-medium text-tide hover:underline">{q.id}</Link><div className="text-xs">{q.name}</div></td>
-                    <td>{organizations.find((o) => o.id === q.organizationId)?.name}</td>
-                    <td>{formatDate(q.createdAt)}<div className="text-xs text-slate-500">{users.find((u) => u.id === q.createdBy)?.name}</div></td>
+                    <td>{world().organizations.find((o) => o.id === q.organizationId)?.name}</td>
+                    <td>{formatDate(q.createdAt)}<div className="text-xs text-slate-500">{world().users.find((u) => u.id === q.createdBy)?.name}</div></td>
                     <td><QuoteStatusBadge status={q.status} /></td>
                     <td className="num">{q.requestedDiscountPct}%</td>
                     <td className="num">{q.discountPct}%</td>
                     <td className="num">{priced ? formatUsd(priced.total) : "n/a"}</td>
-                    <td className="max-w-xs truncate text-xs text-slate-600">{last ? `${users.find((u) => u.id === last.by)?.name}: ${last.text}` : ""}</td>
+                    <td className="max-w-xs truncate text-xs text-slate-600">{last ? `${world().users.find((u) => u.id === last.by)?.name}: ${last.text}` : ""}</td>
                   </tr>
                 );
               })}

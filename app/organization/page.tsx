@@ -3,7 +3,7 @@ import { Badge, Card, PageHeader, SourceNote } from "@/components/ui";
 import { dcForUnit } from "@/lib/commerce";
 import { getData } from "@/lib/data";
 import { formatUsd } from "@/lib/format";
-import { contracts, organizations, orgUnits, priceLists, users } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 import { getSession } from "@/lib/session";
 
 export const metadata = { title: "Organization" };
@@ -19,14 +19,14 @@ export default async function OrganizationPage() {
   const s = await getSession();
   if (!s) redirect("/login");
   const orgId = s.buyer?.organizationId ?? s.user.organizationId;
-  const org = organizations.find((o) => o.id === orgId);
+  const org = world().organizations.find((o) => o.id === orgId);
   if (!org) redirect("/assisted");
-  const contract = contracts.find((c) => c.id === org.contractId)!;
-  const priceList = priceLists.find((p) => p.id === contract.priceListId)!;
-  const units = orgUnits.filter((u) => u.organizationId === org.id);
+  const contract = world().contracts.find((c) => c.id === org.contractId)!;
+  const priceList = world().priceLists.find((p) => p.id === contract.priceListId)!;
+  const units = world().orgUnits.filter((u) => u.organizationId === org.id);
   const hq = units.find((u) => !u.parentId)!;
-  const members = users.filter((u) => u.organizationId === org.id);
-  const rep = users.find((u) => u.id === org.salesRepId);
+  const members = world().users.filter((u) => u.organizationId === org.id);
+  const rep = world().users.find((u) => u.id === org.salesRepId);
   const live = await getData().listPlatformOrgUnits();
 
   return (
@@ -94,7 +94,7 @@ export default async function OrganizationPage() {
             </table>
           </div>
           <p className="mt-3 text-xs text-slate-500">
-            Onboarding in VTEX: create units (Organization Units API), create storefront users (Authenticator), add them to units, and
+            Onboarding in VTEX: create units (Organization Units API), create storefront world().users (Authenticator), add them to units, and
             assign storefront roles (Storefront Roles API). The demo only reads; see docs/VTEX_APIS.md.
           </p>
         </Card>

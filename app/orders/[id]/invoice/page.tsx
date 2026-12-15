@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { visibleOrders } from "@/lib/commerce";
 import { formatDate, formatUsd } from "@/lib/format";
-import { organizations, orgUnits } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 import type { IdParams } from "@/lib/params";
 import { getSession } from "@/lib/session";
 
@@ -14,8 +14,8 @@ export default async function InvoicePage({ params }: { params: IdParams }) {
   const { id } = await params;
   const o = visibleOrders(s).find((x) => x.id === id);
   if (!o?.invoice) notFound();
-  const unit = orgUnits.find((u) => u.id === o.orgUnitId);
-  const org = organizations.find((x) => x.id === o.organizationId);
+  const unit = world().orgUnits.find((u) => u.id === o.orgUnitId);
+  const org = world().organizations.find((x) => x.id === o.organizationId);
   return (
     <article className="mx-auto max-w-3xl rounded-lg border border-slate-200 bg-white p-8 text-sm">
       <header className="flex justify-between">

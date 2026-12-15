@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Badge, Card, PageHeader, btn, input } from "@/components/ui";
 import { dcForUnit } from "@/lib/commerce";
 import { WEST_STATES, routeToDc } from "@/lib/domain/distribution";
-import { distributionCenters, organizations, orgUnits } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 import { str, type SearchParams } from "@/lib/params";
 import { getSession } from "@/lib/session";
 
@@ -14,7 +14,7 @@ export default async function DistributionPage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const state = str(sp.state).trim().toUpperCase();
   const zip = str(sp.zip).trim();
-  const lookup = state || zip ? routeToDc(distributionCenters, { state: state || undefined, zip: zip || undefined }) : null;
+  const lookup = state || zip ? routeToDc(world().distributionCenters, { state: state || undefined, zip: zip || undefined }) : null;
   const current = s.context ? dcForUnit(s.context.unit) : null;
 
   return (
@@ -25,7 +25,7 @@ export default async function DistributionPage({ searchParams }: { searchParams:
         subtitle={current && s.context ? <>Your unit <strong>{s.context.unit.name}</strong> ({s.context.unit.address.state} {s.context.unit.address.zip}) is served by <strong>{current.dc.name}</strong>, {current.dc.city}, {current.dc.state}.</> : "East customers ship from New York, West customers from Colorado."}
       />
       <div className="grid gap-4 lg:grid-cols-3">
-        {distributionCenters.map((dc) => (
+        {world().distributionCenters.map((dc) => (
           <Card key={dc.id} title={<span>{dc.name} <Badge tone={dc.serves === "East" ? "blue" : "tide"}>{dc.serves}</Badge></span>}>
             <p className="text-sm">{dc.city}, {dc.state}</p>
             <p className="mt-2 text-xs text-slate-500">
@@ -58,11 +58,11 @@ export default async function DistributionPage({ searchParams }: { searchParams:
           <table className="dense w-full text-sm">
             <thead><tr><th>Organization</th><th>Unit</th><th>City</th><th>State</th><th>ZIP</th><th>Distribution center</th></tr></thead>
             <tbody>
-              {orgUnits.map((u) => {
+              {world().orgUnits.map((u) => {
                 const r = dcForUnit(u);
                 return (
                   <tr key={u.id} className={s.context?.unit.id === u.id ? "bg-teal-50" : ""}>
-                    <td>{organizations.find((o) => o.id === u.organizationId)?.name}</td>
+                    <td>{world().organizations.find((o) => o.id === u.organizationId)?.name}</td>
                     <td>{u.name}</td><td>{u.address.city}</td><td>{u.address.state}</td><td>{u.address.zip}</td>
                     <td>{r ? <Badge tone={r.region === "East" ? "blue" : "tide"}>{r.dc.city}, {r.dc.state}</Badge> : "n/a"}</td>
                   </tr>

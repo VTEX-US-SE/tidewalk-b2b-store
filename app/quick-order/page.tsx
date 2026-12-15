@@ -6,6 +6,8 @@ import { Card, OrderStatusBadge, PageHeader, btn } from "@/components/ui";
 import { visibleOrders } from "@/lib/commerce";
 import { formatDate, formatUsd } from "@/lib/format";
 import { getSession } from "@/lib/session";
+import { catalogQuery } from "@/lib/commerce";
+import { getData } from "@/lib/data";
 
 export const metadata = { title: "Quick order" };
 
@@ -13,6 +15,7 @@ export default async function QuickOrderPage() {
   const s = await getSession();
   if (!s) redirect("/login");
   if (!s.context) redirect("/assisted");
+  const examples = (await getData().searchProducts(catalogQuery(s.context))).products.filter((p) => !p.isNew).flatMap((p) => p.skus.slice(0, 1).map((k) => k.id)).slice(0, 3);
   const past = visibleOrders(s).filter((o) => o.organizationId === s.context!.organization.id).slice(0, 6);
 
   return (
@@ -24,7 +27,7 @@ export default async function QuickOrderPage() {
         actions={<a href="/quick-order/template.csv" className={btn.secondary} download>Download CSV template</a>}
       />
       <div className="grid gap-4 xl:grid-cols-[1fr_26rem]">
-        <QuickOrderForm />
+        <QuickOrderForm examples={examples} />
         <Card title="Reorder from past orders">
           {past.length === 0 ? (
             <p className="text-sm text-slate-600">No past orders for this organization.</p>

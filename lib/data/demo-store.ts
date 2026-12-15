@@ -1,5 +1,5 @@
 import type { CartLine, Order, Quote, SavedCart } from "../domain/types";
-import { quotaBaseline, seedOrders, seedQuotes } from "../mock/seed";
+import { world } from "../mock/world";
 
 /**
  * Mutable demo state: carts, saved carts, wishlists, quotes, demo orders and
@@ -19,36 +19,28 @@ interface DemoState {
   /** Pairs already consumed per rep+product before this demo session (season to date). */
   quotaBaseline: Map<string, number>;
   seq: number;
+  /** The world this state was seeded from; a reloaded world (new seed, dev reload) reseeds. */
+  world: unknown;
 }
 
 const g = globalThis as unknown as { __tidewalkDemo?: DemoState };
 
 function fresh(): DemoState {
+  const w = world();
   return {
-    carts: new Map([
-      ["u-emma", [
-        { productId: "harbor-classic", skuId: "TW-HAR-BLK-W9M8", quantity: 12 },
-        { productId: "harbor-classic", skuId: "TW-HAR-BLK-W10M9", quantity: 18 },
-      ]],
-    ]),
-    savedCarts: [
-      { id: "SC-101", name: "Weekly flip flop replenishment", ownerId: "u-emma", createdAt: "2026-12-01T15:00:00.000Z",
-        lines: [
-          { productId: "harbor-classic", skuId: "TW-HAR-BLK-W9M8", quantity: 24 },
-          { productId: "harbor-classic", skuId: "TW-HAR-BLK-W10M9", quantity: 24 },
-          { productId: "harbor-slim", skuId: "TW-HAS-SND-W8M7", quantity: 12 },
-        ] },
-    ],
-    wishlists: new Map([["u-emma", new Set(["breakwater-sport", "dune-slide"])]]),
-    quotes: structuredClone(seedQuotes),
-    orders: structuredClone(seedOrders),
-    quotaBaseline: new Map(Object.entries(quotaBaseline)),
+    carts: new Map(Object.entries(structuredClone(w.carts))),
+    savedCarts: structuredClone(w.savedCarts),
+    wishlists: new Map(Object.entries(w.wishlists).map(([k, v]) => [k, new Set(v)])),
+    quotes: structuredClone(w.quotes),
+    orders: structuredClone(w.orders),
+    quotaBaseline: new Map(Object.entries(w.quotaBaseline)),
     seq: 1049500,
+    world: w,
   };
 }
 
 export function demo(): DemoState {
-  if (!g.__tidewalkDemo) g.__tidewalkDemo = fresh();
+  if (!g.__tidewalkDemo || g.__tidewalkDemo.world !== world()) g.__tidewalkDemo = fresh();
   return g.__tidewalkDemo;
 }
 

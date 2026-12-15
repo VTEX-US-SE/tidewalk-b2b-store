@@ -4,7 +4,7 @@ import { startImpersonation } from "@/app/actions";
 import { Alert, Badge, Card, PageHeader, QuoteStatusBadge, btn } from "@/components/ui";
 import { openBalance, quotaFor, visibleOrders } from "@/lib/commerce";
 import { formatDate, formatUsd } from "@/lib/format";
-import { contracts, organizations, orgUnits, quotaAllocations, users } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 import { str, type SearchParams } from "@/lib/params";
 import { visibleQuotes } from "@/lib/quotes";
 import { getSession } from "@/lib/session";
@@ -25,7 +25,7 @@ export default async function AssistedPage({ searchParams }: { searchParams: Sea
       </>
     );
   }
-  const accounts = organizations.filter((o) => s.user.accountIds?.includes(o.id));
+  const accounts = world().organizations.filter((o) => s.user.accountIds?.includes(o.id));
   const orders = visibleOrders(s);
   const quotes = visibleQuotes(s).filter((q) => q.status === "submitted");
 
@@ -46,14 +46,14 @@ export default async function AssistedPage({ searchParams }: { searchParams: Sea
 
       <div className="grid gap-4 lg:grid-cols-2">
         {accounts.map((org) => {
-          const contract = contracts.find((c) => c.id === org.contractId)!;
-          const buyers = users.filter((u) => u.organizationId === org.id && u.roles.includes("buyer"));
+          const contract = world().contracts.find((c) => c.id === org.contractId)!;
+          const buyers = world().users.filter((u) => u.organizationId === org.id && u.roles.includes("buyer"));
           const last = orders.find((o) => o.organizationId === org.id);
           return (
             <Card key={org.id} title={<span>{org.name} <Badge tone="tide">{org.profile}</Badge></span>}>
               <dl className="grid grid-cols-2 gap-y-1 text-sm">
                 <dt className="text-slate-500">Region</dt><dd>{org.region}</dd>
-                <dt className="text-slate-500">Units</dt><dd>{orgUnits.filter((u) => u.organizationId === org.id).length}</dd>
+                <dt className="text-slate-500">Units</dt><dd>{world().orgUnits.filter((u) => u.organizationId === org.id).length}</dd>
                 <dt className="text-slate-500">Open balance</dt><dd>{formatUsd(openBalance(org.id))} of {formatUsd(contract.creditLimit)}</dd>
                 <dt className="text-slate-500">Last order</dt><dd>{last ? <Link href={`/orders/${last.id}`} className={btn.link}>{last.id} · {formatDate(last.createdAt)}</Link> : "None"}</dd>
               </dl>
@@ -63,7 +63,7 @@ export default async function AssistedPage({ searchParams }: { searchParams: Sea
                   <li key={b.id} className="flex items-center justify-between gap-2 py-2 text-sm">
                     <div>
                       <p className="font-medium">{b.name}</p>
-                      <p className="text-xs text-slate-500">{b.title} · {orgUnits.find((u) => u.id === b.orgUnitId)?.name}</p>
+                      <p className="text-xs text-slate-500">{b.title} · {world().orgUnits.find((u) => u.id === b.orgUnitId)?.name}</p>
                     </div>
                     <form action={startImpersonation}>
                       <input type="hidden" name="buyerId" value={b.id} />
@@ -81,7 +81,7 @@ export default async function AssistedPage({ searchParams }: { searchParams: Sea
         <table className="dense w-full text-sm">
           <thead><tr><th>Product</th><th className="num">Allocated</th><th className="num">Used</th><th className="num">Remaining</th></tr></thead>
           <tbody>
-            {quotaAllocations.filter((a) => a.repId === s.user.id).map((a) => {
+            {world().quotaAllocations.filter((a) => a.repId === s.user.id).map((a) => {
               const q = quotaFor(a.repId, a.productId)!;
               return <tr key={a.productId}><td><Link href={`/products/${a.productId}`} className={btn.link}>{catalogProducts().products.find((p) => p.id === a.productId)?.name ?? a.productId}</Link></td><td className="num">{q.allocated}</td><td className="num">{q.used}</td><td className="num font-semibold">{q.remaining}</td></tr>;
             })}

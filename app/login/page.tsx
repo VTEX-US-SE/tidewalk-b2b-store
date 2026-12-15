@@ -1,6 +1,6 @@
 import { login, resetDemoData } from "@/app/actions";
 import { Badge, Card, PageHeader, btn } from "@/components/ui";
-import { organizations, orgUnits, users } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 
 export const metadata = { title: "Choose a demo user" };
 
@@ -14,8 +14,8 @@ const roleLabel: Record<string, string> = {
 
 export default function LoginPage() {
   const groups = [
-    ...organizations.map((o) => ({ title: o.name, subtitle: `Buyer organization, ${o.region} region`, members: users.filter((u) => u.organizationId === o.id) })),
-    { title: "Tidewalk Footwear", subtitle: "Internal team", members: users.filter((u) => !u.organizationId) },
+    ...world().organizations.map((o) => ({ title: o.name, subtitle: `Buyer organization, ${o.region} region`, members: world().users.filter((u) => u.organizationId === o.id) })),
+    { title: "Tidewalk Footwear", subtitle: "Internal team", members: world().users.filter((u) => !u.organizationId) },
   ];
   return (
     <div className="mx-auto max-w-5xl">
@@ -28,7 +28,7 @@ export default function LoginPage() {
           <Card key={g.title} title={<span>{g.title} <span className="font-normal text-slate-500">· {g.subtitle}</span></span>}>
             <ul className="space-y-3">
               {g.members.map((u) => {
-                const unit = orgUnits.find((x) => x.id === u.orgUnitId);
+                const unit = world().orgUnits.find((x) => x.id === u.orgUnitId);
                 return (
                   <li key={u.id}>
                     <form action={login} className="flex items-start justify-between gap-2 rounded-md border border-slate-200 p-3 hover:border-tide">

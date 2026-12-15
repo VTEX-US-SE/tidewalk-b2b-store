@@ -64,12 +64,14 @@ describe("approval threshold", () => {
     const d = evaluateApproval({ total: 500_001, discountPct: 0 }, unit);
     expect(d.outcome).toBe("pending-approval");
     expect(d.reasons).toHaveLength(1);
+    expect(d.approverRoles).toEqual(["org-approver"]);
   });
 
   it("sends orders over the discount limit to manual approval", () => {
     const d = evaluateApproval({ total: 1000, discountPct: 12.5 }, unit);
     expect(d.outcome).toBe("pending-approval");
     expect(d.reasons[0]).toContain("12.5%");
+    expect(d.approverRoles).toEqual(["sales-admin"]);
   });
 
   it("computes the effective discount", () => {
@@ -125,6 +127,18 @@ describe("distribution center routing", () => {
     expect(routeToDc(dcs, { state: "NY", zip: "90401" })).toMatchObject({ region: "East", basis: "state" });
     expect(routeToDc(dcs, { zip: "92101" })?.dc.id).toBe("dc-co");
     expect(routeToDc(dcs, {})).toBeNull();
+  });
+
+  it("uses the DCs' ZIP ranges when they declare them (the shipping policies)", () => {
+    const ranged = [
+      { ...dcs[0], zipRange: ["00501", "69999"] as [string, string] },
+      { ...dcs[1], zipRange: ["70000", "99950"] as [string, string] },
+    ];
+    // Texas (75201) and Illinois (60201) follow the ZIP range, not the state list.
+    expect(routeToDc(ranged, { state: "TX", zip: "75201" })).toMatchObject({ region: "West", basis: "zip-range" });
+    expect(routeToDc(ranged, { state: "IL", zip: "60201" })?.dc.id).toBe("dc-ny");
+    expect(routeToDc(ranged, { state: "CO", zip: "80202-1234" })?.dc.id).toBe("dc-co");
+    expect(routeToDc(ranged, { state: "NY", zip: "00100" })).toMatchObject({ region: "East", basis: "state" });
   });
 });
 

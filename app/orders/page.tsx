@@ -6,7 +6,7 @@ import { visibleOrders } from "@/lib/commerce";
 import { getData } from "@/lib/data";
 import type { OrderStatus } from "@/lib/domain/types";
 import { formatDate, formatUsd } from "@/lib/format";
-import { distributionCenters, organizations, orgUnits, users } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 import { str, type SearchParams } from "@/lib/params";
 import { getSession } from "@/lib/session";
 
@@ -57,18 +57,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Searc
             {orders.length === 0 ? (
               <tr><td colSpan={11} className="py-6 text-center text-slate-500">No orders match.</td></tr>
             ) : orders.map((o) => {
-              const placer = users.find((u) => u.id === o.placedBy);
-              const rep = users.find((u) => u.id === o.placedByRepId);
+              const placer = world().users.find((u) => u.id === o.placedBy);
+              const rep = world().users.find((u) => u.id === o.placedByRepId);
               const canReorder = s.context && o.organizationId === s.context.organization.id && s.can.buy;
               return (
                 <tr key={o.id}>
                   <td><Link href={`/orders/${o.id}`} className="font-medium text-tide hover:underline">{o.id}</Link></td>
                   <td>{formatDate(o.createdAt)}</td>
-                  {internal ? <td>{organizations.find((x) => x.id === o.organizationId)?.name}</td> : null}
-                  <td>{orgUnits.find((x) => x.id === o.orgUnitId)?.name}</td>
+                  {internal ? <td>{world().organizations.find((x) => x.id === o.organizationId)?.name}</td> : null}
+                  <td>{world().orgUnits.find((x) => x.id === o.orgUnitId)?.name}</td>
                   <td>{placer?.name}{rep ? <div className="text-xs text-slate-500">via {rep.name}</div> : null}</td>
                   <td><OrderStatusBadge status={o.status} /></td>
-                  <td>{distributionCenters.find((d) => d.id === o.distributionCenterId)?.city ?? ""}</td>
+                  <td>{world().distributionCenters.find((d) => d.id === o.distributionCenterId)?.city ?? ""}</td>
                   <td>{o.tracking ? <a href={o.tracking.url} target="_blank" rel="noopener noreferrer" className={btn.link}>{o.tracking.carrier}</a> : <span className="text-slate-400">n/a</span>}</td>
                   <td>{o.invoice ? <Link href={`/orders/${o.id}/invoice`} className={btn.link}>{o.invoice.number}</Link> : <span className="text-slate-400">n/a</span>}</td>
                   <td className="num">{formatUsd(o.total)}</td>

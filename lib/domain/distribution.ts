@@ -36,10 +36,26 @@ export function regionForZip(zip: string): Region | null {
   return m[1] === "8" || m[1] === "9" ? "West" : "East";
 }
 
+/** True when the ZIP's first five digits fall inside the inclusive range. */
+export function zipInRange(zip: string, range: [string, string]): boolean {
+  const z = zip.trim().slice(0, 5);
+  if (!/^\d{5}$/.test(z)) return false;
+  return z >= range[0] && z <= range[1];
+}
+
+/**
+ * Picks the DC for a ship-to address. When the DCs declare ZIP ranges (as the
+ * VTEX shipping policies do), the ZIP decides; otherwise the state's region,
+ * then the ZIP's first digit.
+ */
 export function routeToDc(
   dcs: DistributionCenter[],
   location: { state?: string; zip?: string },
-): { dc: DistributionCenter; region: Region; basis: "state" | "zip" } | null {
+): { dc: DistributionCenter; region: Region; basis: "state" | "zip" | "zip-range" } | null {
+  if (location.zip) {
+    const ranged = dcs.find((d) => d.zipRange && zipInRange(location.zip!, d.zipRange));
+    if (ranged) return { dc: ranged, region: ranged.serves, basis: "zip-range" };
+  }
   const byState = location.state ? regionForState(location.state) : null;
   const region = byState ?? (location.zip ? regionForZip(location.zip) : null);
   if (!region) return null;

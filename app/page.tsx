@@ -84,7 +84,7 @@ export default async function Home() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card title="Quick order" className="lg:col-span-2" actions={<Link href="/quick-order" className={`${btn.link} text-sm`}>CSV upload and more</Link>}>
-          <QuickOrderForm compact />
+          <QuickOrderForm compact examples={catalog.products.filter((p) => !p.isNew).flatMap((p) => p.skus.slice(0, 1).map((k) => k.id)).slice(0, 3)} />
         </Card>
 
         <Card title="Account">

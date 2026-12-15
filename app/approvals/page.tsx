@@ -4,7 +4,7 @@ import { decideOrder } from "@/app/actions";
 import { Alert, Card, OrderStatusBadge, PageHeader, btn, input } from "@/components/ui";
 import { demo } from "@/lib/data/demo-store";
 import { formatDateTime, formatUsd } from "@/lib/format";
-import { orgUnits, users } from "@/lib/mock/seed";
+import { world } from "@/lib/mock/world";
 import { str, type SearchParams } from "@/lib/params";
 import { getSession } from "@/lib/session";
 
@@ -25,7 +25,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
   const orgOrders = demo().orders.filter((o) => o.organizationId === s.user.organizationId);
   const queue = orgOrders.filter((o) => o.status === "pending-approval");
   const decided = orgOrders.filter((o) => o.approval?.decidedBy).slice(0, 8);
-  const units = orgUnits.filter((u) => u.organizationId === s.user.organizationId);
+  const units = world().orgUnits.filter((u) => u.organizationId === s.user.organizationId);
 
   return (
     <>
@@ -40,9 +40,9 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Se
         <div className="space-y-3">
           {queue.length === 0 ? <Card><p className="text-sm text-slate-600">Nothing to approve.</p></Card> : null}
           {queue.map((o) => (
-            <Card key={o.id} title={<span><Link href={`/orders/${o.id}`} className="text-tide hover:underline">{o.id}</Link> · {orgUnits.find((u) => u.id === o.orgUnitId)?.name}</span>} actions={<OrderStatusBadge status={o.status} />}>
+            <Card key={o.id} title={<span><Link href={`/orders/${o.id}`} className="text-tide hover:underline">{o.id}</Link> · {world().orgUnits.find((u) => u.id === o.orgUnitId)?.name}</span>} actions={<OrderStatusBadge status={o.status} />}>
               <div className="grid gap-2 text-sm md:grid-cols-3">
-                <p><span className="text-slate-500">Placed by</span><br />{users.find((u) => u.id === o.placedBy)?.name}{o.placedByRepId ? ` (via ${users.find((u) => u.id === o.placedByRepId)?.name})` : ""}</p>
+                <p><span className="text-slate-500">Placed by</span><br />{world().users.find((u) => u.id === o.placedBy)?.name}{o.placedByRepId ? ` (via ${world().users.find((u) => u.id === o.placedByRepId)?.name})` : ""}</p>
                 <p><span className="text-slate-500">When</span><br />{formatDateTime(o.createdAt)}</p>
                 <p><span className="text-slate-500">Total</span><br /><strong>{formatUsd(o.total)}</strong> ({o.lines.reduce((n, l) => n + l.quantity, 0)} units)</p>
               </div>

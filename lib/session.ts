@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { Contract, Organization, OrgUnit, PriceList, User } from "./domain/types";
-import { contracts, organizations, orgUnits, priceLists, users } from "./mock/seed";
+import { world } from "./mock/world";
 
 /**
  * Demo session: a signed cookie with the chosen persona, the org unit they
@@ -89,24 +89,24 @@ export interface Session {
 }
 
 export function userById(id: string | undefined) {
-  return users.find((u) => u.id === id) ?? null;
+  return world().users.find((u) => u.id === id) ?? null;
 }
 
 export function unitsFor(user: User): OrgUnit[] {
   if (!user.organizationId) return [];
-  const home = orgUnits.find((u) => u.id === user.orgUnitId);
-  // HQ users can buy for every unit of their organization; store users for their own store.
-  if (home?.kind === "HQ") return orgUnits.filter((u) => u.organizationId === user.organizationId);
+  const home = world().orgUnits.find((u) => u.id === user.orgUnitId);
+  // HQ world().users can buy for every unit of their organization; store world().users for their own store.
+  if (home?.kind === "HQ") return world().orgUnits.filter((u) => u.organizationId === user.organizationId);
   return home ? [home] : [];
 }
 
 export function buyerContext(buyer: User, unitId?: string): BuyerContext | null {
-  const organization = organizations.find((o) => o.id === buyer.organizationId);
+  const organization = world().organizations.find((o) => o.id === buyer.organizationId);
   if (!organization) return null;
   const allowed = unitsFor(buyer);
   const unit = allowed.find((u) => u.id === unitId) ?? allowed.find((u) => u.id === buyer.orgUnitId) ?? allowed[0];
-  const contract = contracts.find((c) => c.id === organization.contractId);
-  const priceList = priceLists.find((p) => p.id === contract?.priceListId);
+  const contract = world().contracts.find((c) => c.id === organization.contractId);
+  const priceList = world().priceLists.find((p) => p.id === contract?.priceListId);
   if (!unit || !contract || !priceList) return null;
   return { organization, unit, contract, priceList };
 }
