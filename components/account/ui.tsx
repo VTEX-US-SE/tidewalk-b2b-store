@@ -39,8 +39,7 @@ export function Card({ title, children, className = "", actions, id }: { title?:
   );
 }
 
-const tones = ["gray", "green", "amber", "red", "blue", "tide"] as const;
-export type Tone = (typeof tones)[number];
+export type Tone = "gray" | "green" | "amber" | "red" | "blue" | "tide";
 
 /** Status pill. */
 export function Badge({ children, tone = "gray" }: { children: ReactNode; tone?: Tone }) {
