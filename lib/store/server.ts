@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { cache } from "react";
 
 import { executeGraphQL } from "@/lib/graphql/execute";
@@ -31,7 +32,10 @@ export const hasAuthCookie = cache(async (): Promise<boolean> => {
   const token = (await cookies()).get(authCookieName(getVtexConfig().account))?.value;
   if (!token) return false;
   const exp = decodeVtexToken(token)?.exp;
-  return !exp || exp * 1000 > Date.now();
+  if (!exp) return true;
+  // Expiry is checked per request: opt out of prerendering before reading the clock.
+  await connection();
+  return exp * 1000 > Date.now();
 });
 
 export interface Viewer {

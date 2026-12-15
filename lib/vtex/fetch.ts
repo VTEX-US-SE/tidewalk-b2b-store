@@ -90,8 +90,8 @@ function authHeaders(auth: VtexAuth): Record<string, string> {
         ? [cookie, `${name}=${auth.token}`].filter(Boolean).join("; ")
         : cookie;
     if (withAuth) headers.Cookie = withAuth;
-    // Several VTEX APIs read the token from this header instead of the cookie.
-    if (auth.token) headers.VtexIdclientAutCookie = auth.token;
+    // Do NOT also send the `VtexIdclientAutCookie` header: VTEX validates it separately and answers 401
+    // for storefront tokens (checked on seglobal4: orderForm is 200 with the cookie, 401 with cookie+header).
     return headers;
   }
   return {};

@@ -42,20 +42,58 @@ export async function gql<T = Record<string, unknown>>(
   return body.data;
 }
 
-export type LoginResult = { ok: true } | { ok: false; error: string; code?: "INVALID_CREDENTIALS" | "BLOCKED" | "UNAVAILABLE" };
+export type AuthCode =
+  | "INVALID_CREDENTIALS"
+  | "INVALID_CODE"
+  | "PASSWORD_REUSED"
+  | "WEAK_PASSWORD"
+  | "BLOCKED"
+  | "NO_CONTACT"
+  | "NOT_LINKED"
+  | "THROTTLED"
+  | "EXPIRED"
+  | "UNAVAILABLE"
+  | "NO_FLOW"
+  | "BAD_REQUEST";
+export type AuthResponse = {
+  ok: boolean;
+  error?: string;
+  code?: AuthCode;
+  maskedEmail?: string | null;
+  nextStep?: "PasswordLogIn" | "CreatePassword";
+};
+export type LoginResult = AuthResponse;
 
-/** Username (Buyer Portal) or email + password. Sets the httpOnly auth cookie. */
-export async function login(loginOrEmail: string, password: string): Promise<LoginResult> {
-  const res = await fetch("/api/auth/login", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ login: loginOrEmail, password }),
-  });
-  if (res.ok) return { ok: true };
-  const body = await res.json().catch(() => ({}));
-  return { ok: false, error: body.error ?? "Login failed", code: body.code };
+async function authPost(path: string, body: Record<string, string>): Promise<AuthResponse> {
+  try {
+    const res = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) return { ok: true, maskedEmail: json.maskedEmail ?? null, nextStep: json.nextStep };
+    return { ok: false, error: json.error ?? "Something went wrong. Try again.", code: json.code };
+  } catch {
+    return { ok: false, error: "Network error. Check your connection and try again.", code: "UNAVAILABLE" };
+  }
 }
+
+/** Step 1: who is signing in? Returns nextStep (PasswordLogIn, or CreatePassword after emailing a code). */
+export const identify = (loginOrEmail: string) => authPost("/api/auth/signin", { login: loginOrEmail });
+
+/** Username/email + password. */
+export const login = (loginOrEmail: string, password: string) => authPost("/api/auth/login", { login: loginOrEmail, password });
+
+/** Emails a single-use code to create or reset the password. */
+export const sendAccessCode = (loginOrEmail: string) => authPost("/api/auth/code", { login: loginOrEmail });
+
+/** Sets a new password with the emailed code and signs in. */
+export const resetPassword = (code: string, newPassword: string) => authPost("/api/auth/reset-password", { code, newPassword });
+
+/** Switches the session to another contract (organization) of the buyer's unit. */
+export const switchContract = (customerId: string) => authPost("/api/auth/contract", { customerId });
 
 export async function logout(): Promise<void> {
   await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });

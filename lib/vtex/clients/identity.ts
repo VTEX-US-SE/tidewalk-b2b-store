@@ -1,140 +1,196 @@
 import "server-only";
 
 import { getVtexConfig } from "../config";
-import { authCookieName, parseSetCookie } from "../cookies";
+import { authCookieName, decodeVtexToken, parseSetCookie } from "../cookies";
 import { vtexFetch, VtexHttpError } from "../fetch";
 
-// Shopper authentication for a headless storefront, based on the
-// "VTEX Headless HTTP Collection" (Customer Authentication folder):
+// B2B (Buyer Portal) shopper login through VTEX Authenticator — the same calls the
+// hosted login app (vtex.login-alternative-key) makes. Accounts with "Login with
+// Alternative Keys" reject the old /api/vtexid/pub/authentication/classic/validate.
 //
-//  - B2B Buyer Portal users log in with a USERNAME (or email) + password through
-//    Authenticator ("Alt Key" folder): authentication/start sets a `_vss` cookie,
-//    classic/validate with that cookie returns the store auth cookie.
-//    https://help.vtex.com/en/docs/tutorials/login-for-b2b-stores
-//  - VTEX ID classic (email + password + authenticationToken) is kept as a fallback
-//    for accounts/users not migrated to Authenticator.
-//  - Access-key / OTP login is NOT supported for B2B users (only for password recovery).
-//  - SSO (OAuth token exchange, "Headless Demo" collection) can be added once an
-//    identity provider is configured on the account (none on seglobal4 today).
+//   start      POST /pub/authentication/start           -> `_vss` cookie (carried by every step below)
+//   signin     POST /bff/storefront/signin {login}      -> { nextStep: PasswordLogIn | CreatePassword, maskedEmail }
+//                                                          (CreatePassword: VTEX already emailed a code)
+//   password   POST /pub/authentication/classic/validate {login, password}
+//   code       POST /bff/storefront/accesscode {login}  -> emails a single-use code (~5 min)
+//   new pwd    POST /pub/authentication/classic/setpassword?expireSessions=true {login, newPassword, accesskey}
+//              (signs the user in; a wrong code or rejected password consumes the code)
+//   contract   POST /storefront/credential/switch-properties {properties:{customerId}} (JSON, token cookie)
+//              -> new token with customerId/unitId
+//
+// There is no code-only sign-in for B2B users: the emailed code only creates/resets the password.
+// Successful calls return the token in the body's `authCookie` and as Set-Cookie on VTEX's host.
 
-export type LoginFailure = "INVALID_CREDENTIALS" | "BLOCKED" | "UNAVAILABLE";
+const BASE = "/api/authenticator/v1";
 
-export type LoginResult =
-  | { ok: true; token: string; expiresInSeconds: number | null; method: "authenticator" | "vtexid" }
-  | { ok: false; reason: LoginFailure };
+export type AuthFailure =
+  | "INVALID_CREDENTIALS"
+  | "INVALID_CODE"
+  | "PASSWORD_REUSED"
+  | "WEAK_PASSWORD"
+  | "BLOCKED"
+  | "NO_CONTACT"
+  | "NOT_LINKED"
+  | "THROTTLED"
+  | "EXPIRED"
+  | "UNAVAILABLE";
 
-interface ValidateResponse {
+export type AuthResult =
+  | { ok: true; token: string; expiresInSeconds: number | null }
+  | { ok: false; reason: AuthFailure };
+
+/** State carried between steps (kept in a short-lived httpOnly cookie on our domain). */
+export interface AuthFlow {
+  vss: string;
+  login: string;
+}
+
+export type NextStep = "PasswordLogIn" | "CreatePassword";
+
+interface AuthBody {
   authStatus?: string;
   authCookie?: { Name?: string; Value?: string } | null;
   accountAuthCookie?: { Name?: string; Value?: string } | null;
   expiresIn?: number;
+  passwordWeaknesses?: unknown;
 }
 
-function tokenFrom(setCookies: string[], body: ValidateResponse | undefined): string | null {
+function tokenFrom(setCookies: string[], body: AuthBody | undefined): string | null {
   const name = authCookieName(getVtexConfig().account);
   for (const sc of setCookies) {
     const c = parseSetCookie(sc);
     if (c?.name === name && c.value) return c.value;
   }
-  if (body?.accountAuthCookie?.Name === name && body.accountAuthCookie.Value) return body.accountAuthCookie.Value;
+  for (const c of [body?.authCookie, body?.accountAuthCookie]) {
+    if (c?.Value && (c.Name === name || c.Name?.startsWith("VtexIdclientAutCookie"))) return c.Value;
+  }
   return null;
 }
 
-function failureFrom(body: ValidateResponse | undefined): LoginFailure {
-  const status = body?.authStatus?.toLowerCase() ?? "";
-  if (status.includes("block")) return "BLOCKED";
-  return "INVALID_CREDENTIALS";
+/** Maps Authenticator's authStatus / HTTP status to our failure codes. */
+export function failureFrom(status: number, body: AuthBody | undefined, wrong: AuthFailure = "INVALID_CREDENTIALS"): AuthFailure {
+  const s = (body?.authStatus ?? "").toLowerCase();
+  if (status === 429 || s === "exceededusagelimits") return "THROTTLED";
+  if (s === "blockeduser" || s.includes("block")) return "BLOCKED";
+  if (s === "passwordalreadyused") return "PASSWORD_REUSED";
+  if (s === "untrustedpersonaldata") return "NO_CONTACT";
+  if (s === "invalidtoken") return "EXPIRED";
+  if (s === "invalidb2bclaims" || s === "gatekeeperloginsessionmismatch" || s.includes("contract") || (status === 403 && s !== "wrongcredentials"))
+    return "NOT_LINKED";
+  if (Array.isArray(body?.passwordWeaknesses) && body.passwordWeaknesses.length) return "WEAK_PASSWORD";
+  if (status >= 500) return "UNAVAILABLE";
+  return wrong;
 }
 
-/** Authenticator username/password login (Buyer Portal). */
-async function loginWithAuthenticator(login: string, password: string): Promise<LoginResult | null> {
+async function call<T extends AuthBody = AuthBody>(
+  path: string,
+  opts: { body?: Record<string, string>; json?: unknown; cookie?: string; query?: Record<string, string> },
+): Promise<{ status: number; body: T | undefined; setCookies: string[] }> {
   const { account } = getVtexConfig();
-  let vss: string | null = null;
-  try {
-    await vtexFetch({
-      base: "commerce",
-      method: "POST",
-      path: "/api/authenticator/pub/authentication/start",
-      query: { an: account },
-      form: true,
-      body: { accountName: account, scope: account, user: login },
-      auth: { kind: "none" },
-      onSetCookie: (cookies) => {
-        for (const sc of cookies) {
-          const c = parseSetCookie(sc);
-          if (c?.name === "_vss") vss = c.value;
-        }
-      },
-    });
-  } catch (err) {
-    // 404/405: Authenticator flow not enabled for this account → fall back to VTEX ID.
-    if (err instanceof VtexHttpError && (err.status === 404 || err.status === 405)) return null;
-    if (err instanceof VtexHttpError && err.status < 500) return { ok: false, reason: "INVALID_CREDENTIALS" };
-    return { ok: false, reason: "UNAVAILABLE" };
-  }
-  if (!vss) return null;
-
   const setCookies: string[] = [];
-  let body: ValidateResponse | undefined;
   try {
-    body = await vtexFetch<ValidateResponse>({
+    const body = await vtexFetch<T>({
       base: "commerce",
       method: "POST",
-      path: "/api/authenticator/pub/authentication/classic/validate",
-      query: { an: account },
-      form: true,
-      body: { login, password },
-      headers: { Cookie: `_vss=${vss}` },
+      path: `${BASE}${path}`,
+      query: { an: account, scope: account, ...opts.query },
+      form: opts.json === undefined,
+      body: opts.json ?? opts.body ?? {},
+      headers: opts.cookie ? { Cookie: opts.cookie } : undefined,
       auth: { kind: "none" },
       onSetCookie: (c) => setCookies.push(...c),
     });
+    return { status: 200, body, setCookies };
   } catch (err) {
-    if (err instanceof VtexHttpError && err.status < 500) return { ok: false, reason: failureFrom(err.body as ValidateResponse) };
-    return { ok: false, reason: "UNAVAILABLE" };
-  }
-  const token = tokenFrom(setCookies, body);
-  if (!token) return { ok: false, reason: failureFrom(body) };
-  return { ok: true, token, expiresInSeconds: body?.expiresIn ?? null, method: "authenticator" };
-}
-
-/** VTEX ID classic email/password login (B2C-style accounts). */
-async function loginWithVtexId(email: string, password: string): Promise<LoginResult> {
-  const { account, locale } = getVtexConfig();
-  try {
-    const start = await vtexFetch<{ authenticationToken?: string; showClassicAuthentication?: boolean }>({
-      base: "commerce",
-      path: "/api/vtexid/pub/authentication/start",
-      query: { scope: account, locale },
-      auth: { kind: "none" },
-    });
-    if (!start?.authenticationToken || start.showClassicAuthentication === false) {
-      return { ok: false, reason: "UNAVAILABLE" };
-    }
-    const setCookies: string[] = [];
-    const body = await vtexFetch<ValidateResponse>({
-      base: "commerce",
-      method: "POST",
-      path: "/api/vtexid/pub/authentication/classic/validate",
-      form: true,
-      body: { email, password, authenticationToken: start.authenticationToken },
-      auth: { kind: "none" },
-      onSetCookie: (c) => setCookies.push(...c),
-    });
-    const token = tokenFrom(setCookies, body);
-    if (!token || body?.authStatus?.toLowerCase() !== "success") return { ok: false, reason: failureFrom(body) };
-    return { ok: true, token, expiresInSeconds: body?.expiresIn ?? null, method: "vtexid" };
-  } catch (err) {
-    if (err instanceof VtexHttpError && err.status < 500) return { ok: false, reason: "INVALID_CREDENTIALS" };
-    return { ok: false, reason: "UNAVAILABLE" };
+    if (err instanceof VtexHttpError) return { status: err.status, body: err.body as T, setCookies };
+    return { status: 503, body: undefined, setCookies };
   }
 }
 
-export async function login(loginOrEmail: string, password: string): Promise<LoginResult> {
-  const viaAuthenticator = await loginWithAuthenticator(loginOrEmail, password);
-  if (viaAuthenticator) return viaAuthenticator;
-  if (!loginOrEmail.includes("@")) return { ok: false, reason: "INVALID_CREDENTIALS" };
-  return loginWithVtexId(loginOrEmail, password);
+function signedIn(r: { status: number; body: AuthBody | undefined; setCookies: string[] }, wrong: AuthFailure): AuthResult {
+  const token = tokenFrom(r.setCookies, r.body);
+  const success = (r.body?.authStatus ?? "").toLowerCase() === "success";
+  if (r.status === 200 && token && (success || !r.body?.authStatus)) {
+    return { ok: true, token, expiresInSeconds: r.body?.expiresIn && r.body.expiresIn > 0 ? r.body.expiresIn : null };
+  }
+  return { ok: false, reason: failureFrom(r.status === 200 ? 400 : r.status, r.body, wrong) };
 }
+
+/** start: opens an Authenticator flow for this login and returns its `_vss`. */
+async function start(login: string): Promise<{ ok: true; flow: AuthFlow } | { ok: false; reason: AuthFailure }> {
+  const { account } = getVtexConfig();
+  const r = await call("/pub/authentication/start", { body: { accountName: account, scope: account, user: login, returnUrl: "/", fingerprint: "" } });
+  const vss = r.setCookies.map(parseSetCookie).find((c) => c?.name === "_vss" && c.value)?.value;
+  if (vss) return { ok: true, flow: { vss, login } };
+  return { ok: false, reason: r.status >= 500 || r.status === 200 ? "UNAVAILABLE" : failureFrom(r.status, r.body) };
+}
+
+const vssCookie = (flow: AuthFlow) => `_vss=${flow.vss}`;
+
+/**
+ * Identifies the user: PasswordLogIn, or CreatePassword (first access — VTEX has just emailed a code).
+ * Returns the flow to keep for the next step.
+ */
+export async function identify(
+  login: string,
+): Promise<{ ok: true; flow: AuthFlow; nextStep: NextStep; maskedEmail: string | null } | { ok: false; reason: AuthFailure }> {
+  const s = await start(login);
+  if (!s.ok) return s;
+  const r = await call<AuthBody & { nextStep?: string; maskedEmail?: string | null }>("/bff/storefront/signin", { body: { login }, cookie: vssCookie(s.flow) });
+  if (r.status !== 200 || !r.body?.nextStep) return { ok: false, reason: failureFrom(r.status, r.body) };
+  const nextStep: NextStep = /createpassword/i.test(r.body.nextStep) ? "CreatePassword" : "PasswordLogIn";
+  return { ok: true, flow: s.flow, nextStep, maskedEmail: r.body.maskedEmail ?? null };
+}
+
+/** Username/email + password. Uses the given flow (from identify) or opens a new one. */
+export async function login(loginOrEmail: string, password: string, flow?: AuthFlow | null): Promise<AuthResult> {
+  let f = flow && flow.login === loginOrEmail ? flow : null;
+  if (!f) {
+    const s = await start(loginOrEmail);
+    if (!s.ok) return s;
+    f = s.flow;
+  }
+  return signedIn(await call("/pub/authentication/classic/validate", { body: { login: loginOrEmail, password }, cookie: vssCookie(f) }), "INVALID_CREDENTIALS");
+}
+
+/** Emails a single-use code to create or reset the password ("forgot password", resend). */
+export async function sendAccessCode(
+  loginOrEmail: string,
+): Promise<{ ok: true; flow: AuthFlow; maskedEmail: string | null } | { ok: false; reason: AuthFailure }> {
+  const s = await start(loginOrEmail);
+  if (!s.ok) return s;
+  const r = await call<AuthBody & { maskedEmail?: string | null }>("/bff/storefront/accesscode", { body: { login: loginOrEmail }, cookie: vssCookie(s.flow) });
+  if (r.status !== 200) return { ok: false, reason: failureFrom(r.status, r.body) };
+  return { ok: true, flow: s.flow, maskedEmail: r.body?.maskedEmail ?? null };
+}
+
+/** Sets a new password with the emailed code; VTEX signs the user in on success. */
+export async function setPassword(flow: AuthFlow, code: string, newPassword: string): Promise<AuthResult> {
+  const r = await call("/pub/authentication/classic/setpassword", {
+    query: { expireSessions: "true" },
+    body: { login: flow.login, newPassword, accesskey: code },
+    cookie: vssCookie(flow),
+  });
+  return signedIn(r, "INVALID_CODE");
+}
+
+/** Re-issues the token for another contract of the user's unit (organization picker). */
+export async function switchContract(token: string, customerId: string): Promise<AuthResult> {
+  const { account } = getVtexConfig();
+  const r = await call("/storefront/credential/switch-properties", {
+    json: { properties: { customerId } },
+    cookie: `${authCookieName(account)}=${token}`,
+  });
+  return signedIn(r, "NOT_LINKED");
+}
+
+/** Contract/unit claims of a (validated) Authenticator token. */
+export function tokenClaims(token: string): { customerId: string | null; unitId: string | null; userId: string | null } {
+  const c = decodeVtexToken(token);
+  return { customerId: c?.customerId || null, unitId: (c as { unitId?: string } | null)?.unitId || null, userId: c?.userId || null };
+}
+
+// ---------------------------------------------------------------- session
 
 /** Invalidates the token on VTEX ID (best effort). */
 export async function logout(token: string): Promise<void> {
